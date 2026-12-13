@@ -5,6 +5,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -163,22 +164,37 @@ func TestКомнатаНаДвоих(t *testing.T) {
 	expect(t, "игроков в комнате", len(r["players"].([]any)), 2)
 	expect(t, "общий счёт комнаты", r["total"], 20.0)
 
-	// находка одного видна обоим, а старые находки в комнату не попадают
-	db.Exec(context.Background(), `INSERT INTO findings VALUES ('Первый', 'saka', 'seen', 'старое', now() - interval '1 day')`)
-	call(t, "POST", "/api/progress", `{"player":"Первый","epoch":"saka","stage":"era","findings":[{"kind":"find","item":"p_issyk"}]}`)
-	_, r = call(t, "GET", "/api/rooms?code="+room, "")
-	expect(t, "общих находок", len(r["shared"].([]any)), 1)
-
-	// игроки видят друг друга на карте
-	here := func(player string, x string) string {
-		w := httptest.NewRecorder()
-		http.DefaultServeMux.ServeHTTP(w, httptest.NewRequest("POST", "/api/rooms/here",
-			strings.NewReader(`{"player":"`+player+`","room":"`+room+`","map":"steppe","x":`+x+`,"y":5}`)))
-		return strings.TrimSpace(w.Body.String())
+	// у комнаты свой ход игры: личный прогресс в неё не попадает, а найденное одним видят оба
+	call(t, "POST", "/api/progress", `{"player":"Первый","epoch":"saka","stage":"done","findings":[{"kind":"seen","item":"elder.tomyris"}]}`)
+	look := func() map[string]any { _, r := call(t, "GET", "/api/rooms?code="+room, ""); return r }
+	expect(t, "личный прогресс в комнату не попал", look()["stage"], "lab")
+	step := func(player, round, stage, item string) int {
+		code, _ := call(t, "POST", "/api/progress", `{"player":"`+player+`","room":"`+room+`","epoch":"saka","round":`+round+`,"stage":"`+stage+`","findings":[{"kind":"find","item":"`+item+`"}]}`)
+		return code
 	}
-	here("Первый", "77")
-	expect(t, "второй видит первого", here("Второй", "10"), `[{"name":"Первый","map":"steppe","x":77,"y":5}]`)
-	expect(t, "чужой не видит никого", here("Чужой", "1"), errNotInRoom.Error())
+	step("Первый", "1", "era", "p_issyk")
+	step("Второй", "1", "lab", "p_berel") // отстал: этап комнаты назад не идёт
+	expect(t, "этап комнаты", look()["stage"], "era")
+	expect(t, "общих находок", len(look()["shared"].([]any)), 2)
+	expect(t, "чужой не меняет ход игры", step("Чужой", "1", "back", "p_tamgaly"), 403)
+
+	// начали заново: всё с нуля у обоих, а опоздавшая старая находка не мешает
+	call(t, "POST", "/api/progress/reset", `{"player":"Второй","room":"`+room+`","epoch":"saka"}`)
+	step("Первый", "1", "back", "p_tamgaly")
+	expect(t, "после новой игры этап", look()["stage"], "lab")
+	expect(t, "после новой игры находок", len(look()["shared"].([]any)), 0)
+	expect(t, "счёт остался", look()["total"], 20.0)
+
+	// игроки видят друг друга, а жителей ведёт один телефон
+	here := func(player, npcs string) map[string]any {
+		_, r := call(t, "POST", "/api/rooms/here", `{"player":"`+player+`","room":"`+room+`","map":"steppe","x":77,"y":5,"npcs":`+npcs+`}`)
+		return r
+	}
+	expect(t, "первый по алфавиту ведёт", here("Второй", "[[1,2,0]]")["lead"], true)
+	second := here("Первый", "[[9,9,0]]")
+	expect(t, "второй телефон не ведёт", second["lead"], false)
+	expect(t, "жители там же, где у ведущего", fmt.Sprint(second["npcs"]), "[[1 2 0]]")
+	expect(t, "видит напарника", second["mates"].([]any)[0].(map[string]any)["name"], "Второй")
 
 	code, _ := call(t, "POST", "/api/quiz/answer", `{"player":"Чужой","room":"`+room+`","question":"saka-tomiris","answer":"`+right("saka-tomiris")+`"}`)
 	expect(t, "чужого в комнату не пускаем", code, 403)

@@ -3,7 +3,7 @@
 (function () {
   const D = window.DATA, G = window.G, { T, U } = G, { h, btn, pic, bust } = window.UI;
   const NET = window.NET;
-  let i = 0, log = [], run = '', total = 0;
+  let i = 0, log = [], run = '', total = 0, streak = 0;
 
   const memory = list => h('div', { class: 'memory' }, list.map(m => m.npc
     ? h('figure', { class: 'pic who' }, bust(m.npc), h('figcaption', {}, h('b', {}, T(D.NPCS[m.npc].name) + ', ' + T(D.NPCS[m.npc].where)), T(m.t)))
@@ -70,10 +70,11 @@
       if (!note.isConnected) return; // окно успели закрыть
       total = r.total; window.DUO.poll();
       if (!r.over) { // первая ошибка: вспоминаем и пробуем ещё раз
-        window.SND.bad(); tries = 1; mem.replaceChildren(memory(r.mem)); say('hint', h('b', {}, U('wrong'))); k.miss(); go.textContent = U('retry'); upd(); note.scrollIntoView({ block: 'start', behavior: 'smooth' }); return;
+        window.SND.bad(); tries = 1; streak = 0; mem.replaceChildren(memory(r.mem)); say('hint', h('b', {}, U('wrong'))); k.miss(); go.textContent = U('retry'); upd(); note.scrollIntoView({ block: 'start', behavior: 'smooth' }); return;
       }
       over = true; log.push({ q, pts: r.correct ? (tries ? .5 : 1) : 0, mem: r.mem, ex: r.ex });
-      if (r.correct) { window.SND.good(); say('ok', h('b', {}, U(tries ? 'right2' : 'right')), ' ', T(r.ex), h('p', { class: 'pts' }, r.points ? '+' + r.points + ' ' + U('points') + '. ' : U('already') + ' ', U('total') + ': ' + r.total)); }
+      streak = r.correct && !tries ? streak + 1 : 0;
+      if (r.correct) { if (streak > 1) window.SND.combo(streak); else window.SND.good(); say('ok', h('b', {}, U(tries ? 'right2' : 'right')), ' ', T(r.ex), h('p', { class: 'pts' }, r.points ? '+' + r.points + ' ' + U('points') + '. ' : U('already') + ' ', U('total') + ': ' + r.total), streak > 1 ? h('p', { class: 'combo' }, U('combo') + ' ×' + streak) : ''); }
       else { window.SND.bad(); const a = answerText(q, r); say('no', h('b', {}, U('wrong2')), ' ', a ? a + '. ' : '', T(r.ex)); }
       k.end(r.answer); go.disabled = false; go.textContent = U('next'); go.focus({ preventScroll: true });
     }, 'main go');
@@ -87,14 +88,21 @@
     if (pct >= G.PASS) G.stage('done'); G.s.result = r; G.save(); (pct >= G.PASS ? window.SND.find : window.SND.bad)(); result();
   }
   function result() {
+    if (!G.s || !G.s.result) return window.UI.close(); // игру успели начать заново
     const r = G.s.result, ok = r.pct >= G.PASS, q = G.quests(), row = (k, v, s) => h('div', {}, h('dt', {}, U(k)), h('dd', {}, v, s ? h('small', {}, s) : null)); i = D.QUIZ.length;
     frame([h('div', { class: 'res ' + (ok ? 'ok' : 'no') }, h('div', { class: 'mark' }, h('b', {}, String(r.grade)), h('span', {}, U('grade'))), h('div', {}, h('h2', {}, U('result')), h('p', {}, U(!ok ? 'fail' : D.CH.id === 'saka' && r.pct < D.NEED ? 'pass60' : 'pass')))),
-      h('dl', { class: 'stats' }, row('correct', `${r.right} / ${D.QUIZ.length}`, r.half ? `${r.half} ${U('helped')}` : ''), row('incorrect', String(r.wrong)), row('total', r.total + ' ' + U('points')), row('studied', r.studied + '%'), row('tasks', q.filter(x => x.done).length + ' / ' + q.length)),
+      h('dl', { class: 'stats' }, row('correct', `${r.right} / ${D.QUIZ.length}`, r.half ? `${r.half} ${U('helped')}` : ''), row('incorrect', String(r.wrong)), row('rank', U('ranks').split('|')[r.pct >= 85 ? 3 : r.pct >= 70 ? 2 : ok ? 1 : 0]), row('total', r.total + ' ' + U('points')), row('placein', place()), row('studied', r.studied + '%'), row('tasks', q.filter(x => x.done).length + ' / ' + q.length)),
       r.bad.length ? [h('h3', {}, U('mistakes')), h('div', { class: 'memory small' }, r.bad.map(z => { const m = z.mem.find(x => x.photo); return h('div', { class: 'rep' }, m ? pic(m.photo, false) : bust(z.mem[0].npc), h('div', {}, h('b', {}, T(z.q)), h('p', {}, T(z.ex)))); }))] : null,
       h('footer', {}, btn(U('review'), () => window.UI.archiveThen('npcs', result), ok ? '' : 'main'), btn(U('again'), begin, D.CH.id === 'saka' && ok && r.pct < D.NEED ? 'main' : ''),
         D.CH.id === 'saka' && r.pct >= D.NEED ? btn('⏳ ' + U('tonext'), () => D.switchChapter('khanate'), 'main next') : btn(U('close'), window.UI.close, ok && !(D.CH.id === 'saka' && r.pct < D.NEED) ? 'main' : ''))]);
   }
-  function begin() { i = 0; log = []; run = Date.now().toString(36) + Math.random().toString(36).slice(2, 8); ask(); }
+  /* место среди всех игроков: таблица лидеров лежит в базе */
+  function place() {
+    const e = h('span', {}, '…');
+    NET.get('leaderboard').then(l => { const n = l.findIndex(p => p.name === NET.name); e.textContent = n < 0 ? '20+' : n + 1 + ' / ' + l.length; }, () => { e.textContent = '–'; });
+    return e;
+  }
+  function begin() { streak = 0; i = 0; log = []; run = Date.now().toString(36) + Math.random().toString(36).slice(2, 8); ask(); }
   window.QUIZ = {
     async open() {
       if (!D.QUIZ) { try { D.QUIZ = await NET.get('quiz/questions?epoch=' + NET.EPOCH); } catch (e) { return window.UI.toast(D.UI.offline); } }
