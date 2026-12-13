@@ -68,6 +68,9 @@
     }
   };
 
+  /* у главы своя карта эпохи (см. ch2.js); id карты остаётся 'steppe' */
+  if (D.ERA_MAP) MAPS.steppe = D.ERA_MAP;
+
   const input = { keys: {}, jx: 0, jy: 0, locked: true };
   window.addEventListener('keydown', e => {
     if (e.target.closest && e.target.closest('input')) return;
@@ -93,6 +96,7 @@
     multi('horse0', O.horse('#8a5230')); multi('horse1', O.horse('#4b3a33'));
     multi('portal_off', O.portal(false)); multi('portal_on', O.portal(true));
     one('door', O.door(false)); one('door_open', O.door(true));
+    A.EXTRA.forEach(k => { const v = O[k](); if (Array.isArray(v)) multi(k, v); else one(k, v); }); /* постройки глав, см. ch2-art.js */
   }
   function charTex(sc, key, look) {
     const k = 'ch_' + key;

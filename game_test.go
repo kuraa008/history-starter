@@ -119,7 +119,8 @@ func TestОшибкаПотомВерно(t *testing.T) {
 }
 
 func TestВопросыСобраныВерно(t *testing.T) {
-	expect(t, "вопросов", len(quiz), 10)
+	expect(t, "вопросов", len(quiz), 20)
+	expect(t, "вопросов главы «Казахское ханство»", len(epochQuestions("khanate")), 10)
 	for _, q := range quiz {
 		answer := q.answer
 		if q.Type == "text" {
@@ -210,8 +211,21 @@ func TestВерныйОтветНеУходитЗаранее(t *testing.T) {
 }
 
 func TestСтараяИграТожеБезДвойныхОчков(t *testing.T) {
+	// Ответ принимается только на выданный вопрос (см. game.go), поэтому сначала «выдаём» эту пару.
+	ask := func() { startQuestion(context.Background(), "Старт", "order", "e-kz-issyk+e-kz-tomiris") }
 	// b — более раннее событие; второй раз меняем a и b местами
+	ask()
 	call(t, "POST", "/api/order/answer", `{"player":"Старт","a":"e-kz-issyk","b":"e-kz-tomiris","pick":"e-kz-tomiris"}`)
+	first := score(t, "Старт")
+	if first < 10 {
+		t.Errorf("за верный ответ начислено %d очков, ждали не меньше 10", first)
+	}
+	ask()
 	call(t, "POST", "/api/order/answer", `{"player":"Старт","a":"e-kz-tomiris","b":"e-kz-issyk","pick":"e-kz-tomiris"}`)
-	expect(t, "очки за один вопрос дважды", score(t, "Старт"), 10)
+	expect(t, "очки за один вопрос дважды", score(t, "Старт"), first)
+}
+
+func TestОтветБезВопросаНеПринимается(t *testing.T) {
+	code, _ := call(t, "POST", "/api/order/answer", `{"player":"Хитрец","a":"e-kz-issyk","b":"e-kz-tomiris","pick":"e-kz-tomiris"}`)
+	expect(t, "код ответа", code, http.StatusConflict)
 }

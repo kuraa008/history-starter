@@ -83,7 +83,7 @@ a{color:var(--madder)}
 
 /* картинки */
 .pic{margin:0}.picb{display:block;padding:0;width:100%;cursor:zoom-in;background:#15100d}.pic img{display:block;width:100%;max-height:320px;object-fit:contain}.pic figcaption{font-size:.9rem;padding-top:.35rem}.pic figcaption small{display:block;color:var(--ink2);font-size:.78rem}.pic.mini{max-width:200px}
-.mapsvg{display:block;width:100%;font-family:Golos,sans-serif}.mapsvg text{font-size:17px;fill:#2c1a13}.mapsvg .w{fill:#5d9aa5}.mapsvg .r{fill:none;stroke:#3b8496;stroke-width:5;stroke-linejoin:round}.mapsvg .wt{fill:#1d5361;font-style:italic}.mapsvg .b{font:700 21px Tektur,sans-serif}.mapsvg .q{fill:#9c3527;font-weight:700}.mapsvg .n{font-size:14px;fill:#6a4e3c}.mapsvg circle{fill:#9c3527}
+.mapsvg{display:block;width:100%;font-family:Golos,sans-serif}.mapsvg text{font-size:17px;fill:#2c1a13}.mapsvg .w{fill:#5d9aa5}.mapsvg .r{fill:none;stroke:#3b8496;stroke-width:5;stroke-linejoin:round}.mapsvg .wt{fill:#1d5361;font-style:italic}.mapsvg .b{font:700 21px Tektur,sans-serif}.mapsvg .q{fill:#9c3527;font-weight:700}.mapsvg .n{font-size:14px;fill:#6a4e3c}.mapsvg:not(.old) circle{fill:#9c3527}
 .zoom{position:absolute;inset:0;z-index:50;background:rgba(10,16,19,.94);display:grid;grid-template-rows:minmax(0,1fr) auto;place-items:center;padding:16px;gap:10px;pointer-events:auto;cursor:zoom-out;color:#f3ead4;text-align:center}.zoom img{max-width:100%;max-height:100%;object-fit:contain}.zoom .mapwrap{width:min(1100px,100%)}.zoom small{display:block;opacity:.8}
 
 /* диалог */
@@ -120,3 +120,21 @@ a{color:var(--madder)}
 .mcard{padding:.5rem;font-size:.92rem}.mcard img{width:48px;height:48px}.mark{width:88px;height:88px}.mark b{font-size:3rem}}
 @media (max-height:480px){#modal{padding:0}#modal>.dialog{grid-template-columns:30% 1fr;grid-template-rows:1fr;height:100%}.say{min-height:3em}.title{padding:10px 0}.title h1{font-size:3rem}.title p{margin:.5rem 0}.cast{display:none}#mini{width:110px}}
 @media (prefers-reduced-motion:reduce){.bust.talk,#toast.in{animation:none}}
+
+/* ---------- глава 2 «Казахское ханство»: войлок, марена, золото и бирюза Яссауи ---------- */
+.ch-khanate{--night:#1c1426;--steel:#3b2a44;--felt:#f3e7cc;--felt2:#e6cfa0;--ink:#2a1712;--ink2:#6b4426;--madder:#8c1c24;--gold:#d4a24a;--portal:#2b9fb0;
+--horn:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='22' viewBox='0 0 40 22'%3E%3Crect width='40' height='22' fill='%238c1c24'/%3E%3Cpath d='M20 18V7M20 7c0-6-8-7-10-2-1 4 3 5 4 3M20 7c0-6 8-7 10-2 1 4-3 5-4 3' fill='none' stroke='%23d4a24a' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E")}
+.ch-khanate #modal>section{border-top:22px solid transparent;border-image:none;background:var(--horn) top left/40px 22px repeat-x,var(--felt);background-origin:border-box}
+.ch-khanate #modal>.exam{background:var(--horn) top left/40px 22px repeat-x,#fbf3df;background-origin:border-box}
+.ch-khanate .talkbox,.ch-khanate .abody{background:radial-gradient(ellipse at 50% 20%,#fbf3df,transparent 70%)}
+.ch-khanate .st-era{background:linear-gradient(#e9b26a,#f3d79a 52%,#c9ad6a 52.4%,#a48a4e)}
+.ch-khanate .st-era::after{content:"";position:absolute;left:0;right:0;bottom:0;height:22px;background:var(--horn) left/40px 22px repeat-x}
+.ch-khanate .memory .who .bust{background:linear-gradient(#e9b26a,#f3d79a 60%,#b9a262 60.4%)}
+.ch-khanate #menu{background:linear-gradient(#1c1426 0 30%,#4a2a3a 50%,#c27a3e 70%,#a8834a 70.2%,#7d6234)}
+.ch-khanate #menu::before{content:"";position:absolute;left:0;right:0;top:0;height:22px;background:var(--horn) left/40px 22px repeat-x}
+.ch-khanate .title h1 span{color:#7fd6d6}
+.ch-khanate #quest{border-left-color:var(--gold);background:rgba(28,20,38,.9)}
+.ch-khanate #tools button{background:rgba(28,20,38,.9)}
+.ch-khanate #prompt b,.ch-khanate .btn.main{background:var(--madder)}
+.ch-khanate .chapters li.cur{box-shadow:inset 4px 0 0 var(--gold)}
+.mapsvg.old text{font-family:Golos,serif}.mapsvg.old .b{fill:#5a2a1e}.mapsvg.old .s{font-weight:600}.mapsvg.old .r{stroke:#3b7f8f}.mapsvg.old .w{fill:#6aa3a8}

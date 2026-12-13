@@ -1,6 +1,6 @@
 /* Связь с сервером: запросы, имя игрока и код комнаты. */
 (function () {
-  const NAME = 'player.name', ROOM = 'tarikh-room', EPOCH = 'saka';
+  const NAME = 'player.name', ROOM = 'tarikh-room', EPOCH = window.DATA.CH.epoch; // эпоха текущей главы, см. ch2.js
   const read = k => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } };
   const write = (k, v) => { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch (e) { /* приватный режим */ } };
   let name = read(NAME), room = read(ROOM);

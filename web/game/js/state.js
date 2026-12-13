@@ -4,7 +4,8 @@
   const load = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
   const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* приватный режим: играем без сохранения */ } };
 
-  const key = () => 'tarikh-save-2:' + NET.name; // у каждого имени своё сохранение
+  /* у каждого имени своё сохранение, у каждой главы тоже; глава 1 хранится под прежним ключом */
+  const key = () => 'tarikh-save-2:' + (NET.EPOCH === 'saka' ? '' : NET.EPOCH + ':') + NET.name;
 
   const fresh = () => ({ stage: 'lab', loc: 'lab', pos: null, seen: {}, met: {}, finds: {}, result: null });
   const pref = Object.assign({ lang: 0, sound: true }, load(PREF));

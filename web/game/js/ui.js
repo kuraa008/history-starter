@@ -43,11 +43,11 @@ ${dot(77.45, 43.35, 'm_iss', 'start', 16)}${dot(78.3, 44, 'm_bes', 'start', -4)}
   }
   /* картинка с подписью; по нажатию открывается крупно */
   function pic(id, cap, mini) {
-    const p = D.PHOTOS[id], body = p.map ? h('div', { class: 'mapwrap', html: mapSVG() }) : h('img', { src: p.file, alt: T(p.title), loading: 'lazy' });
+    const p = D.PHOTOS[id], body = p.map || p.svg ? h('div', { class: 'mapwrap', html: p.svg ? p.svg() : mapSVG() }) : h('img', { src: p.file, alt: T(p.title), loading: 'lazy' });
     return h('figure', { class: 'pic' + (mini ? ' mini' : '') }, h('button', { type: 'button', class: 'picb', 'aria-label': T(p.title), onclick: () => zoom(id) }, body), cap === false ? null : h('figcaption', {}, cap || T(p.title), mini ? null : h('small', {}, p.artist + ', ' + p.lic)));
   }
   function zoom(id) {
-    const p = D.PHOTOS[id], box = h('div', { class: 'zoom', role: 'dialog', 'aria-label': T(p.title), onclick: () => box.remove() }, p.map ? h('div', { class: 'mapwrap', html: mapSVG() }) : h('img', { src: p.file, alt: '' }), h('p', {}, T(p.title), h('small', {}, p.artist + ', ' + p.lic)));
+    const p = D.PHOTOS[id], box = h('div', { class: 'zoom', role: 'dialog', 'aria-label': T(p.title), onclick: () => box.remove() }, p.map || p.svg ? h('div', { class: 'mapwrap', html: p.svg ? p.svg() : mapSVG() }) : h('img', { src: p.file, alt: '' }), h('p', {}, T(p.title), h('small', {}, p.artist + ', ' + p.lic)));
     $('#ui').append(box);
   }
   /* 2D-портрет: тот же персонаж, крупно */
@@ -150,9 +150,14 @@ ${dot(77.45, 43.35, 'm_iss', 'start', 16)}${dot(78.3, 44, 'm_bes', 'start', -4)}
       h('div', { class: 'acts' }, inMenu ? null : btn(U('tomenu'), () => { G.save(); close(); menu(); }), G.s ? rb : null)
     ]);
   }
+  /* играть можно в главы из D.CH_LIST (см. ch2.js); другая глава открывается после перезагрузки страницы */
   function chapters() {
-    const passed = G.s && G.s.stage === 'done';
-    sheet(U('chapters'), h('ol', { class: 'chapters' }, D.CHAPTERS.map(([t, d], i) => h('li', { class: i === 0 || (i === 1 && passed) ? 'on' : '' }, h('b', {}, String(i + 1)), h('div', {}, h('h3', {}, T(t)), h('small', {}, T(d))), i === 0 ? btn(passed ? U('done') : U('play'), () => { close(); named(() => play(!G.s)); }, 'main') : h('em', {}, i === 1 && passed ? U('soon') : U('locked'))))));
+    const ready = Object.fromEntries(Object.entries(D.CH_LIST).map(([id, c]) => [c.n, id]));
+    const go = id => { close(); if (id !== D.CH.id) return D.switchChapter(id); named(() => play(!G.s)); };
+    sheet(U('chapters'), h('ol', { class: 'chapters' }, D.CHAPTERS.map(([t, d], i) => {
+      const id = ready[i], cur = id === D.CH.id, passed = cur && G.s && G.s.stage === 'done';
+      return h('li', { class: id ? 'on' + (cur ? ' cur' : '') : '' }, h('b', {}, String(i + 1)), h('div', {}, h('h3', {}, T(t)), h('small', {}, T(d))), id ? btn(passed ? U('done') : U('play'), () => go(id), cur ? 'main' : '') : h('em', {}, U('locked')));
+    })));
   }
   function play(fresh) {
     if (fresh) G.start();
@@ -168,7 +173,7 @@ ${dot(77.45, 43.35, 'm_iss', 'start', 16)}${dot(78.3, 44, 'm_bes', 'start', -4)}
       h('nav', {}, G.s ? btn(U('cont'), () => play(false), 'main') : null, ng, btn(U('duo'), () => named(window.DUO.open)), btn(U('chapters'), chapters), btn(U('settings'), settings), btn(U('sources'), () => sheet(U('sources'), sourcesView()))),
       window.NET.name ? btn(U('player') + ': ' + window.NET.name, () => window.DUO.askName(menu), 'who') : null,
       h('div', { class: 'seg lang' }, ['Русский', 'Қазақша'].map((l, i) => h('button', { type: 'button', 'aria-pressed': String(G.pref.lang === i), onclick: () => { G.pref.lang = i; G.savePref(); document.documentElement.lang = ['ru', 'kk'][i]; menu(); } }, l)))),
-      h('div', { class: 'cast', 'aria-hidden': 'true' }, ['elder', 'commander', 'hero', 'keeper', 'warrior'].map(bust)));
+      h('div', { class: 'cast', 'aria-hidden': 'true' }, D.CH.cast.map(bust)));
   }
 
   /* ---------- экран игры ---------- */
@@ -200,7 +205,7 @@ ${dot(77.45, 43.35, 'm_iss', 'start', 16)}${dot(78.3, 44, 'm_bes', 'start', -4)}
   function tunnel(past, done) {
     const box = $('#tunnel'), c = box.querySelector('canvas'), g = c.getContext('2d'), yr = box.querySelector('b'); box.hidden = false; box.querySelector('p').textContent = U(past ? 'tunnel1' : 'tunnel2');
     c.width = 240; c.height = Math.max(120, Math.round(240 * innerHeight / innerWidth)); if (c.height > 480) c.height = 480;
-    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, epoch = T(D.CHAPTERS[0][1]), A0 = past ? 2126 : -300, A1 = past ? -800 : 2126, dur = calm ? 1200 : 3000, t0 = performance.now(), cols = ['#0d3b45', '#1c7c80', '#3fb8a9', '#8ff5e4', '#f0b94a', '#a63d2f'];
+    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, epoch = T(D.CHAPTERS[D.CH.n][1]), A0 = past ? 2126 : D.CH.end, A1 = past ? D.CH.year : 2126, dur = calm ? 1200 : 3000, t0 = performance.now(), cols = ['#0d3b45', '#1c7c80', '#3fb8a9', '#8ff5e4', '#f0b94a', '#a63d2f'];
     const iv = setInterval(() => {
       const t = Math.min(1, (performance.now() - t0) / dur), e = t * t * (3 - 2 * t), y = Math.round(A0 + (A1 - A0) * e);
       /* в конце пути вместо одного года показываем века всей главы */
@@ -223,9 +228,11 @@ ${dot(77.45, 43.35, 'm_iss', 'start', 16)}${dot(78.3, 44, 'm_bes', 'start', -4)}
     $('#act').addEventListener('pointerdown', e => { e.preventDefault(); window.W.interact(); });
   }
   window.addEventListener('load', () => {
-    document.documentElement.lang = ['ru', 'kk'][G.pref.lang];
+    document.documentElement.lang = ['ru', 'kk'][G.pref.lang]; document.body.classList.add('ch-' + D.CH.id);
+    const auto = D.autoplay(); // глава сменилась в меню «Главы»: сразу в игру
     window.W.boot(); joystick(); $('#b-arch').onclick = () => { if (!window.W.input.locked) archive(); }; $('#b-set').onclick = () => { if (!window.W.input.locked) settings(); };
     $('#quest').onclick = () => { if (!window.W.input.locked) archive('quests'); }; menu();
-    if (window.NET.name) G.login().then(() => { if (!$('#menu').hidden && $('#modal').hidden) menu(); });
+    if (window.NET.name) G.login().then(() => { if (auto) play(!G.s); else if (!$('#menu').hidden && $('#modal').hidden) menu(); });
+    else if (auto) named(() => play(!G.s));
   });
 })();
