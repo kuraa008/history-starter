@@ -10,7 +10,9 @@
 <main>
   <p class="muted" id="date"></p>
   <h1 id="title">Загружаю вопрос…</h1>
-  <p class="muted">Где это произошло? Нажми на карту.</p>
+  <p class="muted">Где это произошло? Нажми на карту. Три жизни, 25 секунд, засчитан промах до 1000 км.</p>
+  <div class="hud" id="hud"></div>
+  <div class="timer-row"><div class="timer" id="timer"><i></i></div><span id="timer-left"></span></div>
   <div id="map"></div>
   <div class="result" id="result" hidden></div>
   <p><button class="btn primary" id="next" hidden>Дальше</button></p>
@@ -30,43 +32,49 @@
   let answered = false;
 
   async function ask() {
-    question = await getJSON('/api/map/question');
+    question = await getJSON(questionURL('map'));
     answered = false;
+    renderHud(question.run, question.run.best);
     drawn.clearLayers();
     map.setView([48, 67], 4);
     document.getElementById('title').textContent = question.title;
     document.getElementById('date').textContent = question.date;
     result.hidden = true;
     next.hidden = true;
+    startTimer(question.run.limit, () => guess(null));
   }
 
-  map.on('click', async (event) => {
+  map.on('click', (event) => guess(event.latlng));
+
+  // point = null, если время вышло.
+  async function guess(point) {
     if (!question || answered) return;
     answered = true;
-    const guess = event.latlng;
+    stopTimer();
     const res = await postJSON('/api/map/answer', {
-      player: playerName(), id: question.id, lat: guess.lat, lng: guess.lng,
+      player: playerName(), id: question.id,
+      lat: point ? point.lat : 0, lng: point ? point.lng : 0, timeout: !point,
     });
+    renderHud(res.run, Math.max(question.run.best, res.run.best));
 
     // Точка игрока, настоящее место и линия между ними.
     const truth = [res.lat, res.lng];
-    L.circleMarker(guess, { radius: 8, color: '#16161a' }).addTo(drawn);
     L.circleMarker(truth, { radius: 9, color: '#2b44e7', fillOpacity: 0.9 }).addTo(drawn).bindTooltip(res.place, { permanent: true });
-    L.polyline([guess, truth], { color: '#2b44e7', dashArray: '6 8' }).addTo(drawn);
-    map.fitBounds(L.latLngBounds([guess, truth]).pad(0.4));
+    if (point) {
+      L.circleMarker(point, { radius: 8, color: '#16161a' }).addTo(drawn);
+      L.polyline([point, truth], { color: '#2b44e7', dashArray: '6 8' }).addTo(drawn);
+      map.fitBounds(L.latLngBounds([point, truth]).pad(0.4));
+    } else map.setView(truth, 5);
 
     result.textContent = '';
-    const verdict = document.createElement('p');
-    const mark = document.createElement('b');
-    mark.className = res.points >= 75 ? 'ok' : 'bad';
-    mark.textContent = 'Промах ' + res.km + ' км, +' + res.points;
-    verdict.append(mark, ' · всего очков: ' + res.total);
-    const text = document.createElement('p');
-    text.textContent = res.place + '. ' + res.text;
-    result.append(verdict, text);
+    const info = document.createElement('p');
+    info.className = 'muted';
+    info.textContent = (point ? 'Промах ' + res.km + ' км · ' : '') + 'всего очков: ' + res.total;
+    result.append(pointsLine(res.run), info, factCard({ ...res.fact, title: res.place + ': ' + res.fact.title }));
+    if (res.run.over) result.append(gameOverBox(res.run));
     result.hidden = false;
-    next.hidden = false;
-  });
+    showNext(next, res.run);
+  }
 
   next.addEventListener('click', ask);
   ask();

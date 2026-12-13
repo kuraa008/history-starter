@@ -7,7 +7,9 @@
 <header><a href="/">История: стартер</a><span id="who"></span></header>
 <main>
   <h1>Что было раньше?</h1>
-  <p class="muted">Нажми на событие, которое случилось раньше.</p>
+  <p class="muted">Нажми на событие, которое случилось раньше. Три жизни, 15 секунд на ответ.</p>
+  <div class="hud" id="hud"></div>
+  <div class="timer-row"><div class="timer" id="timer"><i></i></div><span id="timer-left"></span></div>
   <div class="stack" id="cards"></div>
   <div class="result" id="result" hidden></div>
   <p><button class="btn primary" id="next" hidden>Дальше</button></p>
@@ -19,12 +21,15 @@
   const result = document.getElementById('result');
   const next = document.getElementById('next');
   let question = null;
+  let answered = false;
 
   async function ask() {
-    question = await getJSON('/api/order/question');
+    question = await getJSON(questionURL('order'));
+    answered = false;
     cards.textContent = '';
     result.hidden = true;
     next.hidden = true;
+    renderHud(question.run, question.run.best);
     for (const key of ['a', 'b']) {
       const button = document.createElement('button');
       button.className = 'btn card';
@@ -33,32 +38,40 @@
       button.addEventListener('click', () => answer(button));
       cards.append(button);
     }
+    startTimer(question.run.limit, () => answer(null));
   }
 
+  // picked = null, если время вышло.
   async function answer(picked) {
+    if (answered) return;
+    answered = true;
+    stopTimer();
     cards.querySelectorAll('button').forEach((b) => (b.disabled = true));
     const res = await postJSON('/api/order/answer', {
-      player: playerName(), a: question.a.id, b: question.b.id, pick: picked.dataset.id,
+      player: playerName(), a: question.a.id, b: question.b.id,
+      pick: picked ? picked.dataset.id : '', timeout: !picked,
     });
-    picked.classList.add(res.correct ? 'right' : 'wrong');
+    if (picked) picked.classList.add(res.correct ? 'right' : 'wrong');
+    if (!res.correct) cards.querySelector('[data-id="' + res.earlier + '"]').classList.add('right');
+    renderHud(res.run, Math.max(question.run.best, res.run.best));
 
     // После ответа сервер присылает даты: теперь их можно показать.
     result.textContent = '';
-    const verdict = document.createElement('p');
-    const mark = document.createElement('b');
-    mark.className = res.correct ? 'ok' : 'bad';
-    mark.textContent = res.correct ? 'Верно, +' + res.points : 'Не угадал';
-    verdict.append(mark, ' · всего очков: ' + res.total);
-    result.append(verdict);
+    const total = document.createElement('p');
+    total.className = 'muted';
+    total.textContent = 'Всего очков: ' + res.total;
+    result.append(pointsLine(res.run), total);
     for (const key of ['a', 'b']) {
       const line = document.createElement('p');
       const date = document.createElement('b');
       date.textContent = res[key].date;
-      line.append(date, ' — ' + res[key].title + '. ' + res[key].text);
+      line.append(date, ' — ' + res[key].title);
       result.append(line);
     }
+    result.append(factCard(res.fact));
+    if (res.run.over) result.append(gameOverBox(res.run));
     result.hidden = false;
-    next.hidden = false;
+    showNext(next, res.run);
   }
 
   next.addEventListener('click', ask);

@@ -40,6 +40,36 @@ type Event struct {
 	Place     string  `json:"place"`
 	Lat       float64 `json:"lat"`
 	Lng       float64 `json:"lng"`
+	Image     string  `json:"image"`
+	Wiki      string  `json:"wiki"`
+}
+
+// Fact — карточка «Знаешь ли ты?», которую игрок видит после ответа.
+type Fact struct {
+	ID    string `json:"id"`
+	Title string `json:"title"`
+	Date  string `json:"date"`
+	Text  string `json:"text"`
+	Image string `json:"image"`
+	Wiki  string `json:"wiki"`
+}
+
+func factOf(e Event) Fact {
+	return Fact{ID: e.ID, Title: e.Title, Date: e.DateLabel, Text: e.Text, Image: e.Image, Wiki: e.Wiki}
+}
+
+// pickFact выбирает событие для карточки: сначала те, где есть картинка.
+func pickFact(events ...Event) Fact {
+	withImage := []Event{}
+	for _, e := range events {
+		if e.Image != "" {
+			withImage = append(withImage, e)
+		}
+	}
+	if len(withImage) > 0 {
+		events = withImage
+	}
+	return factOf(events[rand.Intn(len(events))])
 }
 
 var byID = map[string]Event{} // все события по id
@@ -82,10 +112,15 @@ type Card struct {
 	Title string `json:"title"`
 }
 
-// GET /api/order/question — два события, между которыми не меньше 20 лет
+// GET /api/order/question?player=Имя — два события, между которыми не меньше 20 лет
 func orderQuestion(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
 		http.Error(w, "вопрос берут методом GET", http.StatusMethodNotAllowed) // 405
+		return
+	}
+	player := cleanName(r.URL.Query().Get("player"))
+	if player == "" {
+		http.Error(w, "нужен player", http.StatusBadRequest) // 400
 		return
 	}
 	a := dated[rand.Intn(len(dated))]
@@ -93,9 +128,11 @@ func orderQuestion(w http.ResponseWriter, r *http.Request) {
 	for abs(a.Year-b.Year) < 20 {
 		b = dated[rand.Intn(len(dated))]
 	}
-	writeJSON(w, http.StatusOK, map[string]Card{
-		"a": {ID: a.ID, Title: a.Title},
-		"b": {ID: b.ID, Title: b.Title},
+	state := startQuestion(r.Context(), player, "order", a.ID+"+"+b.ID)
+	writeJSON(w, http.StatusOK, map[string]any{
+		"a":   Card{ID: a.ID, Title: a.Title},
+		"b":   Card{ID: b.ID, Title: b.Title},
+		"run": state,
 	})
 }
 
@@ -106,10 +143,11 @@ func orderAnswer(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var in struct {
-		Player string `json:"player"`
-		A      string `json:"a"`
-		B      string `json:"b"`
-		Pick   string `json:"pick"`
+		Player  string `json:"player"`
+		A       string `json:"a"`
+		B       string `json:"b"`
+		Pick    string `json:"pick"`
+		Timeout bool   `json:"timeout"` // время вышло, pick пустой
 	}
 	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
 		http.Error(w, "в теле запроса должен быть JSON", http.StatusBadRequest) // 400
@@ -118,7 +156,7 @@ func orderAnswer(w http.ResponseWriter, r *http.Request) {
 	in.Player = cleanName(in.Player)
 	a, okA := byID[in.A]
 	b, okB := byID[in.B]
-	if in.Player == "" || !okA || !okB || (in.Pick != in.A && in.Pick != in.B) {
+	if in.Player == "" || !okA || !okB || (in.Pick != in.A && in.Pick != in.B && !in.Timeout) {
 		http.Error(w, "нужны player, a, b и pick (id одного из двух событий)", http.StatusBadRequest) // 400
 		return
 	}
@@ -128,36 +166,43 @@ func orderAnswer(w http.ResponseWriter, r *http.Request) {
 		earlier = b
 	}
 	correct := in.Pick == earlier.ID
-	points := 0
+	base := 0
 	if correct {
-		points = 10
+		base = 10
 	}
 
-	total, err := saveAnswer(r.Context(), in.Player, "order", in.A+"+"+in.B, correct, points)
-	if err != nil {
-		log.Println("ошибка базы:", err)
-		http.Error(w, "ошибка сервера", http.StatusInternalServerError) // 500
+	res, total, ok := finishAndSave(w, r, in.Player, "order", in.A+"+"+in.B, correct, base, in.Timeout)
+	if !ok {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
-		"correct": correct,
-		"points":  points,
+		"correct": res.Hit,
+		"earlier": earlier.ID,
+		"points":  res.Points,
 		"total":   total,
+		"run":     res,
 		"a":       map[string]string{"title": a.Title, "date": a.DateLabel, "text": a.Text},
 		"b":       map[string]string{"title": b.Title, "date": b.DateLabel, "text": b.Text},
+		"fact":    pickFact(a, b),
 	})
 }
 
 // ---------- игра 2: «Угадай где» ----------
 
-// GET /api/map/question — событие без координат: где оно было, игрок покажет на карте
+// GET /api/map/question?player=Имя — событие без координат: где оно было, игрок покажет на карте
 func mapQuestion(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
 		http.Error(w, "вопрос берут методом GET", http.StatusMethodNotAllowed) // 405
 		return
 	}
+	player := cleanName(r.URL.Query().Get("player"))
+	if player == "" {
+		http.Error(w, "нужен player", http.StatusBadRequest) // 400
+		return
+	}
 	e := placed[rand.Intn(len(placed))]
-	writeJSON(w, http.StatusOK, map[string]string{"id": e.ID, "title": e.Title, "date": e.DateLabel})
+	state := startQuestion(r.Context(), player, "map", e.ID)
+	writeJSON(w, http.StatusOK, map[string]any{"id": e.ID, "title": e.Title, "date": e.DateLabel, "run": state})
 }
 
 // POST /api/map/answer — игрок поставил точку; чем ближе к месту события, тем больше очков
@@ -167,10 +212,11 @@ func mapAnswer(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var in struct {
-		Player string  `json:"player"`
-		ID     string  `json:"id"`
-		Lat    float64 `json:"lat"`
-		Lng    float64 `json:"lng"`
+		Player  string  `json:"player"`
+		ID      string  `json:"id"`
+		Lat     float64 `json:"lat"`
+		Lng     float64 `json:"lng"`
+		Timeout bool    `json:"timeout"` // время вышло, точки нет
 	}
 	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
 		http.Error(w, "в теле запроса должен быть JSON", http.StatusBadRequest) // 400
@@ -184,20 +230,21 @@ func mapAnswer(w http.ResponseWriter, r *http.Request) {
 	}
 
 	km := distanceKm(in.Lat, in.Lng, e.Lat, e.Lng)
-	points := 100 - int(km/20) // промах на 20 км стоит одно очко
-	if points < 0 {
-		points = 0
+	base := 100 - int(km/20) // промах на 20 км стоит одно очко
+	if base < 0 {
+		base = 0
 	}
 
-	total, err := saveAnswer(r.Context(), in.Player, "map", e.ID, points >= 75, points)
-	if err != nil {
-		log.Println("ошибка базы:", err)
-		http.Error(w, "ошибка сервера", http.StatusInternalServerError) // 500
+	// Засчитано, если промах меньше 1000 км (50 очков и больше).
+	res, total, ok := finishAndSave(w, r, in.Player, "map", e.ID, base >= 50, base, in.Timeout)
+	if !ok {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"km":     int(km),
-		"points": points,
+		"run":    res,
+		"fact":   factOf(e),
+		"points": res.Points,
 		"total":  total,
 		"lat":    e.Lat,
 		"lng":    e.Lng,
@@ -234,8 +281,7 @@ func leaderboard(w http.ResponseWriter, r *http.Request) {
 	rows, err := db.Query(r.Context(),
 		`SELECT name, points, answers FROM players ORDER BY points DESC, name LIMIT 20`)
 	if err != nil {
-		log.Println("ошибка базы:", err)
-		http.Error(w, "ошибка сервера", http.StatusInternalServerError) // 500
+		serverError(w, err)
 		return
 	}
 	defer rows.Close()
@@ -255,6 +301,11 @@ func leaderboard(w http.ResponseWriter, r *http.Request) {
 }
 
 // ---------- помощники ----------
+
+func serverError(w http.ResponseWriter, err error) {
+	log.Println("ошибка базы:", err)
+	http.Error(w, "ошибка сервера", http.StatusInternalServerError) // 500
+}
 
 func writeJSON(w http.ResponseWriter, code int, v any) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
@@ -305,6 +356,12 @@ func createTables(ctx context.Context) error {
 			correct    BOOLEAN NOT NULL,
 			points     INT NOT NULL,
 			created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+		);
+		CREATE TABLE IF NOT EXISTS records (
+			player TEXT NOT NULL,
+			game   TEXT NOT NULL,
+			best   INT NOT NULL,
+			PRIMARY KEY (player, game)
 		);`)
 	return err
 }
@@ -333,7 +390,10 @@ func main() {
 	http.HandleFunc("/api/order/answer", orderAnswer)
 	http.HandleFunc("/api/map/question", mapQuestion)
 	http.HandleFunc("/api/map/answer", mapAnswer)
+	http.HandleFunc("/api/timeline/question", timelineQuestion)
+	http.HandleFunc("/api/timeline/answer", timelineAnswer)
 	http.HandleFunc("/api/leaderboard", leaderboard)
+	http.HandleFunc("/api/records", records)
 	http.Handle("/", http.FileServer(http.Dir("web"))) // всё остальное — файлы из папки web
 
 	port := os.Getenv("PORT") // если порт 8080 занят, запусти с другим: PORT=8090
