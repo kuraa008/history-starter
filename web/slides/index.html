@@ -39,19 +39,15 @@ ul,ol{list-style:none}
 #s1 .in{justify-content:center;gap:2.2rem;padding-bottom:16.5rem}
 #s1 h1{font-size:13.5rem;line-height:.86;font-weight:900;color:var(--gold)}
 #s1 h1 span{display:block;font-size:.36em;font-weight:600;color:#8ff0e0;margin-top:.45em;line-height:1}
-#s1 p{font-size:3rem;max-width:56rem}#s1 p.team{font-size:2.2rem;color:var(--gold);font-family:var(--head);font-weight:600}
-#s1 .photo{position:absolute;right:0;top:0;bottom:0;width:30rem}#s1 .photo img{width:100%;height:100%;object-position:50% 12%}
-#s1 .photo figcaption{position:absolute;left:0;right:0;bottom:0;padding:.8rem 1.2rem 4.6rem;background:rgba(22,39,46,.88);opacity:1}
+#s1 p{font-size:3.6rem}#s1 p.team{font-size:2.2rem;color:var(--gold);font-family:var(--head);font-weight:600}
 #s1 .cast{position:absolute;left:6rem;bottom:4.5rem;display:flex;gap:2.2rem;align-items:end}#s1 .cast canvas{height:11rem;width:auto}
 
 /* 2 */
-#s2 .in{gap:2.4rem}
+#s2 .in{gap:5rem}
 .steps{display:grid;grid-template-columns:repeat(4,1fr);gap:1.6rem}
-.steps li{border-top:.5rem solid var(--madder);padding-top:1rem;font-size:2rem;line-height:1.3}
-.steps b{display:block;font:800 2.9rem/1.1 var(--head);margin-bottom:.5rem}
-.places{display:grid;grid-template-columns:repeat(4,1fr);gap:1.6rem}
-.places img{width:100%;height:14rem}.places figcaption{font:700 2rem/1.2 var(--head);padding-top:.6rem}.places small{display:block;font:400 1.15rem/1.3 var(--text);color:var(--ink2)}
-.tail{display:flex;justify-content:space-between;gap:3rem;font-size:2.2rem}.tail strong{white-space:nowrap;font-family:var(--head);color:var(--madder)}
+.steps li{border-top:.5rem solid var(--madder);padding-top:1.4rem;font-size:2.7rem;line-height:1.3}
+.steps b{display:block;font:800 3.6rem/1.1 var(--head);margin-bottom:.8rem}
+.tail{display:flex;justify-content:space-between;gap:3rem;font-size:2.8rem}.tail strong{white-space:nowrap;font-family:var(--head);color:var(--madder)}
 
 /* 3 */
 #s3 .in{gap:2.4rem;padding-bottom:5rem}
@@ -73,7 +69,7 @@ ul,ol{list-style:none}
 
 /* 4 */
 .chap{display:grid;grid-template-columns:1fr 1fr;gap:4rem}
-.chap li{font-size:2.4rem}#s4 .in{gap:2.2rem;padding-bottom:6.5rem}.chap figure{height:18.5rem;overflow:hidden;margin-bottom:1.2rem;background:var(--felt2)}.chap img,.chap svg{display:block;width:100%;height:100%}.chap h3{font-size:3.4rem;margin-bottom:.4rem}.chap small{display:block;font-size:1.15rem;color:var(--ink2)}
+.chap li{border-top:.5rem solid var(--madder);padding-top:1.6rem;font-size:3rem}.chap b{font:700 2.4rem/1 var(--head);color:var(--madder)}.chap h3{font-size:4.2rem;margin:1rem 0 .8rem}
 .key b{font:900 3.4rem/1 var(--head);color:var(--gold)}.key{font-size:2.5rem}
 .key{background:var(--night);color:#f3ead4;padding:1.6rem 2.2rem;display:flex;align-items:center;gap:1.2rem 2.4rem;flex-wrap:wrap}
 code{font-family:Consolas,"Courier New",monospace;font-weight:700}.key code{color:var(--gold);font-size:2.7rem}
@@ -101,13 +97,12 @@ code{font-family:Consolas,"Courier New",monospace;font-weight:700}.key code{colo
   html{font-size:min(2.35vw,1.1vh)}
   .in{width:100%;min-height:100%;padding:4rem 2.6rem 7rem!important;gap:2.2rem!important}
   h2{font-size:4rem}
-  #s1 .in{justify-content:flex-start;padding:37rem 2.6rem 24rem!important}
+  #s1 .in{justify-content:flex-start;padding:12rem 2.6rem 24rem!important}
   #s1 h1{font-size:9.4rem}#s1 p{font-size:2.5rem}
-  #s1 .photo{left:0;width:auto;bottom:auto;height:34rem}#s1 .photo img{object-position:50% 9%}#s1 .photo figcaption{padding:.6rem 2.6rem}
   #s1 .cast{left:2.6rem;bottom:8rem}#s1 .cast canvas:last-child{display:none}
-  .cred,.places small{font-size:1.3rem}#s1 figcaption{font-size:1.3rem}
-  .steps,.places{grid-template-columns:1fr 1fr}.places img{height:9.5rem}.tail{flex-direction:column;gap:1.2rem}
-  .two,.chap{grid-template-columns:1fr}.chap{gap:2rem}.chap figure{height:15rem}
+  .cred{font-size:1.3rem}#s1 figcaption{font-size:1.3rem}
+  .steps{grid-template-columns:1fr 1fr}.tail{flex-direction:column;gap:1.2rem}
+  .two,.chap{grid-template-columns:1fr}.chap{gap:2rem}
   .net{grid-template-columns:9rem 1fr 11.6rem 1fr 9rem}.phone{width:9rem;height:17rem;font-size:1.5rem;border-radius:1.2rem}.phone canvas{height:8rem}.srv{font-size:2.1rem}.srv,.db{padding:1.8rem .3rem}.db{font-size:1.8rem}.srv small,.db small{font-size:1.5rem}
   .net>.arr.l,.net>.arr.r{margin:4.2rem 0 0;width:calc(100% - 2rem)}.net>.arr::before{border-width:.8rem 1rem .8rem 0}.net>.arr::after{border-width:.8rem 0 .8rem 1rem}
   .key{align-items:flex-start;flex-direction:column}.key code{font-size:2.3rem}
@@ -130,8 +125,6 @@ code{font-family:Consolas,"Courier New",monospace;font-weight:700}.key code{colo
 <body>
 
 <section class="s on" id="s1" aria-label="Слайд 1">
-  <figure class="photo"><img src="/game/assets/photos/goldenman.jpg" alt="Золотой человек из кургана Иссык">
-    <figcaption class="cred">«Золотой человек» из кургана Иссык, музейная реконструкция. Фото: eggry, CC BY-SA 2.0, Wikimedia Commons</figcaption></figure>
   <div class="in">
     <h1>TARIKH<span>TIME TRAVEL</span></h1>
     <p>Историю не зубришь, а проживаешь</p>
@@ -149,13 +142,7 @@ code{font-family:Consolas,"Courier New",monospace;font-weight:700}.key code{colo
       <li><b>4 места</b>и золотой доспех</li>
       <li><b>Проверка</b>10 вопросов</li>
     </ol>
-    <div class="places">
-      <figure><img src="/game/assets/photos/headgear.jpg" style="object-position:50% 60%" alt="Головной убор Золотого человека"><figcaption>Иссык<small>Фото: eggry, CC BY-SA 2.0</small></figcaption></figure>
-      <figure><img src="/game/assets/photos/besshatyr.jpg" alt="Курганы Бесшатыр"><figcaption>Бесшатыр<small>Фото: Yakov Fedorov, CC BY-SA 4.0</small></figcaption></figure>
-      <figure><img src="/game/assets/photos/horses.jpg" alt="Убранство коней из Берельских курганов"><figcaption>Берел<small>Фото: eggry, CC BY-SA 2.0</small></figcaption></figure>
-      <figure><img src="/game/assets/photos/tamgaly.jpg" style="object-position:50% 10%" alt="Петроглифы Тамгалы"><figcaption>Тамгалы<small>Фото: Tokatosha, CC BY-SA 4.0</small></figcaption></figure>
-    </div>
-    <div class="tail"><p>Ошибся? Игра напомнит, где ты это видел.</p><strong>Русский и қазақша</strong></div>
+    <div class="tail"><p>Ошибся? Игра подскажет.</p><strong>Русский и қазақша</strong></div>
   </div>
 </section>
 
@@ -178,8 +165,8 @@ code{font-family:Consolas,"Courier New",monospace;font-weight:700}.key code{colo
   <div class="in">
     <h2>Две главы</h2>
     <ul class="chap">
-      <li><figure><img src="/game/assets/photos/headgear.jpg" style="object-position:50% 60%" alt="Головной убор Золотого человека"></figure><h3>Сакский период</h3>VIII–III века до н. э.<small>Фото: eggry, CC BY-SA 2.0</small></li>
-      <li><figure id="yasawi" role="img" aria-label="Рисунок мавзолея Ходжи Ахмеда Яссауи"></figure><h3>Казахское ханство</h3>XV–XVIII века<small>Рисунок из игры</small></li>
+      <li><b>Глава 1</b><h3>Сакский период</h3>VIII–III века до н. э.</li>
+      <li><b>Глава 2</b><h3>Казахское ханство</h3>XV–XVIII века</li>
     </ul>
     <div class="key"><span>Вторая глава открывается, если в первой набрать</span><b>80%</b></div>
   </div>
@@ -220,7 +207,6 @@ code{font-family:Consolas,"Courier New",monospace;font-weight:700}.key code{colo
 
 <script src="/game/js/data.js"></script>
 <script src="/game/js/art.js"></script>
-<script src="/game/js/ch2-art.js"></script>
 <script>
 (function () {
   const $ = s => document.querySelector(s), slides = [...document.querySelectorAll('.s')], last = slides.length;
@@ -235,10 +221,6 @@ code{font-family:Consolas,"Courier New",monospace;font-weight:700}.key code{colo
     }));
     document.querySelectorAll('span[data-cast]').forEach(el => { if (el.firstChild) el.replaceWith(...el.childNodes); });
   }
-
-  /* рисунок главы 2 берём из игры */
-  window.G = window.G || { T: p => p[0] }; // рисунок берёт русскую подпись
-  try { $('#yasawi').innerHTML = window.ART.svg.yasawi(); } catch (e) { $('#yasawi').hidden = true; }
 
   function show() {
     cur = Math.min(last, Math.max(1, parseInt(location.hash.slice(1), 10) || 1));
