@@ -1,57 +1,252 @@
 <!doctype html>
 <html lang="ru">
+<head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>История: стартер</title>
-<link rel="stylesheet" href="style.css">
-<header><a href="/">История: стартер</a><span id="who"></span></header>
-<main>
-  <h1>История Казахстана: сыграем?</h1>
-  <p class="muted">Две мини-игры по истории. Очки хранит сервер, поэтому таблица одна на всех.</p>
-
-  <h2>Как тебя зовут</h2>
-  <input id="name" type="text" maxlength="24" placeholder="Имя для таблицы лидеров" autocomplete="off">
-
-  <h2>Игры</h2>
-  <div class="stack">
-    <a class="btn card" href="order.html">Что было раньше?<small>Два события. Выбери то, что случилось раньше. 10 очков за верный ответ.</small></a>
-    <a class="btn card" href="map.html">Угадай где<small>Событие без подсказок. Поставь точку на карте. До 100 очков за точность.</small></a>
+<title>TARIKH: TIME TRAVEL</title>
+<meta name="description" content="Пиксельное приключение по истории Казахстана для подготовки к ЕНТ.">
+<meta name="theme-color" content="#16272e">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='%2316272e' d='M0 0h16v16H0z'/%3E%3Cpath fill='%23e0a93f' d='M3 3h10v3H10v7H6V6H3z'/%3E%3C/svg%3E">
+<link rel="preload" href="/game/assets/fonts/tektur-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/landing.css">
+</head>
+<!-- Русский текст стоит в самой разметке, казахский рядом: в data-kk. Переключает их функция setLang внизу. -->
+<body>
+<header class="hero">
+  <canvas id="scene" aria-hidden="true"></canvas>
+  <div class="lang" role="group" aria-label="Язык / Тіл">
+    <button type="button" data-lang="0" lang="ru" aria-label="Русский">RU</button>
+    <button type="button" data-lang="1" lang="kk" aria-label="Қазақша">ҚАЗ</button>
   </div>
+  <div class="pitch">
+    <h1>TARIKH <span>TIME TRAVEL</span></h1>
+    <p class="hook" data-kk="Сақтардың өзінен сұра.">Спроси саков сам.</p>
+    <p class="lead" data-kk="ҰБТ-ға дайындалуға арналған Қазақстан тарихы туралы пиксельді ойын. Портал сені б.з.б. VIII–III ғасырларға апарады.">Пиксельное приключение по истории Казахстана для подготовки к ЕНТ. Портал ведёт в VIII–III века до н. э.</p>
+    <a class="btn" href="/game/" data-kk="Ойнау">Играть</a>
+  </div>
+</header>
 
-  <h2>Таблица лидеров</h2>
-  <table>
-    <thead><tr><th>Игрок</th><th class="num">Ответов</th><th class="num">Очки</th></tr></thead>
-    <tbody id="board"><tr><td colspan="3" class="muted">Пока пусто</td></tr></tbody>
-  </table>
+<main>
+  <section class="how" aria-labelledby="how-h">
+    <div class="wrap">
+      <div class="how-text">
+        <h2 id="how-h" data-kk="Бір экспедиция, үш қадам">Одна экспедиция, три шага</h2>
+        <p class="note" data-kk="Сен тарих институтының тағылымгерісің. Бұл сенің алғашқы сапарың.">Ты стажёр исторического института. Это твой первый выход.</p>
+        <ol>
+          <li>
+            <canvas id="people" width="150" height="38" aria-hidden="true"></canvas>
+            <h3 data-kk="Тұрғындардан сұра">Расспроси жителей</h3>
+            <p data-kk="Сақ даласындағы адамдармен сөйлес. Маңызды сұрақтар жұлдызбен белгіленген.">Поговори с людьми сакской степи. Важные вопросы отмечены звездой.</p>
+          </li>
+          <li>
+            <div class="places" id="places"></div>
+            <h3 data-kk="Төрт орынды қара">Осмотри четыре места</h3>
+            <p data-kk="Есік, Бесшатыр, Берел және Тамғалы. Жол-жөнекей «Алтын адамның» сауытын жина.">Иссык, Бесшатыр, Берел и Тамгалы. По пути собери золотой доспех «Золотого человека».</p>
+          </li>
+          <li>
+            <div class="ten" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+            <h3 data-kk="10 сұраққа жауап бер">Ответь на 10 вопросов</h3>
+            <p data-kk="Сұрақтар экспедицияда көрген-естігендерің туралы. Ұпайың көшбасшылар кестесіне түседі.">Они о том, что ты видел и слышал в экспедиции. Очки попадут в таблицу лидеров.</p>
+          </li>
+        </ol>
+      </div>
+      <figure class="gold">
+        <img src="/game/assets/photos/goldenman.jpg" width="960" height="2296" loading="lazy" alt="«Золотой человек» из кургана Иссык, музейная реконструкция" data-kk-alt="Есік қорғанындағы «Алтын адам», музейлік қалпына келтіру">
+        <figcaption data-kk="Есік қорғанындағы «Алтын адам», музейлік қалпына келтіру">«Золотой человек» из кургана Иссык, музейная реконструкция</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="duo" aria-labelledby="duo-h">
+    <div class="wrap">
+      <div class="duo-art" aria-hidden="true">
+        <canvas id="pair" width="84" height="44"></canvas>
+        <div class="code"><b>0</b><b>0</b><b>0</b><b>0</b></div>
+      </div>
+      <div>
+        <h2 id="duo-h" data-kk="Екі телефон, бір ойын">Два телефона, одна игра</h2>
+        <p data-kk="Бірі бөлме ашып, төрт таңбалы кодты айтады. Екіншісі оны өз телефонында енгізеді.">Один создаёт комнату и говорит код из четырёх цифр. Другой вводит его на своём телефоне.</p>
+        <p data-kk="Далада бір-біріңді көресіңдер, тапсырмалар ортақ, портал екеуіңе бірдей ашылады.">Вы видите друг друга в степи, задания общие, портал открывается сразу обоим.</p>
+        <a class="btn" href="/game/" data-kk="Екеуміз ойнау">Играть вдвоём</a>
+        <p class="note" data-kk="Мәзірде «Екеуміз ойнау» түймесін бас.">В меню игры нажми «Играть вдвоём».</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="top" aria-labelledby="top-h">
+    <div class="wrap">
+      <h2 id="top-h" data-kk="Көшбасшылар кестесі">Таблица лидеров</h2>
+      <p id="state" role="status"></p>
+      <table id="table" hidden>
+        <thead><tr><th scope="col">№</th><th scope="col" data-kk="Ойыншы">Игрок</th><th scope="col" class="num" data-kk="Жауап">Ответов</th><th scope="col" class="num" data-kk="Ұпай">Очки</th></tr></thead>
+        <tbody id="board"></tbody>
+      </table>
+    </div>
+  </section>
 </main>
-<script src="app.js"></script>
-<script>
-  const input = document.getElementById('name');
-  input.value = playerName();
-  input.addEventListener('input', () => localStorage.setItem('player.name', input.value.trim()));
 
-  // Игры открываем только с именем.
-  document.querySelectorAll('a.card').forEach((link) => link.addEventListener('click', (event) => {
-    if (!playerName()) { event.preventDefault(); input.focus(); }
+<footer>
+  <div class="wrap">
+    <nav>
+      <a class="mini" href="/order.html" data-kk="Шағын ойын: не бұрын болды?">Мини-игра: что было раньше?</a>
+      <a class="mini" href="/map.html" data-kk="Шағын ойын: қай жерде?">Мини-игра: угадай где</a>
+      <a class="mini" href="/timeline.html" data-kk="Шағын ойын: уақыт таспасы">Мини-игра: лента времени</a>
+      <a href="https://github.com/kuraa008/history-starter" target="_blank" rel="noopener" data-kk="GitHub-тағы код">Код на GitHub</a>
+    </nav>
+    <form id="ask" hidden>
+      <label for="name" data-kk="Атың кім? Ұпай осы атпен жазылады.">Как тебя зовут? Очки запишутся на это имя.</label>
+      <div><input id="name" type="text" maxlength="24" autocomplete="off" required><button class="btn" data-kk="Ойнау">Играть</button></div>
+    </form>
+    <div class="credits"><h2 data-kk="Фотосуреттер">Фотографии</h2><ul id="credits"></ul></div>
+  </div>
+</footer>
+
+<script src="/game/js/data.js"></script>
+<script src="/game/js/art.js"></script>
+<script>
+(function () {
+  const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+  const A = window.ART, D = window.DATA;
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  const tag = (name, text, cls) => { const e = document.createElement(name); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
+
+  /* ---------- язык: тот же ключ, что у игры ---------- */
+  const PREF = 'tarikh-pref-1';
+  const readPref = () => { let p = null; try { p = JSON.parse(localStorage.getItem(PREF)); } catch (e) { /* пусто или приватный режим */ } return Object.assign({ lang: 0, sound: true }, p); };
+  let lang = readPref().lang === 1 ? 1 : 0;
+  const T = pair => pair[lang];
+  $$('[data-kk]').forEach(e => { e.dataset.ru = e.textContent; });
+  $$('[data-kk-alt]').forEach(e => { e.dataset.ruAlt = e.alt; });
+  function setLang() {
+    document.documentElement.lang = ['ru', 'kk'][lang];
+    $$('[data-kk]').forEach(e => { e.textContent = lang ? e.dataset.kk : e.dataset.ru; });
+    $$('[data-kk-alt]').forEach(e => { e.alt = lang ? e.dataset.kkAlt : e.dataset.ruAlt; });
+    $$('[data-lang]').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.lang === lang)));
+    photos(); drawState();
+    if (still) scene(true); // длина текста другая, край ночи сдвигается
+  }
+  $$('[data-lang]').forEach(b => b.addEventListener('click', () => {
+    lang = +b.dataset.lang;
+    /* перечитываем настройки перед записью, чтобы не потерять sound */
+    try { localStorage.setItem(PREF, JSON.stringify(Object.assign(readPref(), { lang }))); } catch (e) { /* приватный режим */ }
+    setLang();
   }));
 
-  async function showBoard() {
-    const rows = await getJSON('/api/leaderboard');
-    const body = document.getElementById('board');
-    if (rows.length === 0) return;
-    body.textContent = '';
-    for (const row of rows) {
-      const tr = document.createElement('tr');
-      for (const [value, cls] of [[row.name, ''], [row.answers, 'num'], [row.points, 'num']]) {
-        const td = document.createElement('td');
-        td.textContent = value; // textContent, а не innerHTML: имя игрока не станет кодом страницы
-        td.className = cls;
-        tr.append(td);
-      }
-      body.append(tr);
-    }
+  /* ---------- фотографии и подписи ---------- */
+  function photos() {
+    if (!D) return;
+    const P = D.PHOTOS, names = { headgear: ['Иссык', 'Есік'], besshatyr: ['Бесшатыр', 'Бесшатыр'], horses: ['Берел', 'Берел'], tamgaly: ['Тамгалы', 'Тамғалы'] };
+    $('#places').replaceChildren(...Object.keys(names).map(k => {
+      const f = tag('figure'), i = tag('img'); i.loading = 'lazy'; i.alt = T(P[k].title); i.src = '/game/' + P[k].file;
+      f.append(i, tag('figcaption', T(names[k]))); return f;
+    }));
+    $('#credits').replaceChildren(...['goldenman', ...Object.keys(names)].map(k => {
+      const li = tag('li'), a = tag('a', T(P[k].title)); a.href = P[k].page; a.target = '_blank'; a.rel = 'noopener';
+      li.append(a, '. ' + P[k].artist + ', ' + P[k].lic); return li;
+    }));
   }
-  showBoard();
-  setInterval(showBoard, 3000); // таблица обновляется сама раз в три секунды
+
+  /* ---------- таблица лидеров ---------- */
+  let rows = null, offline = false, busy = false;
+  function drawState() {
+    const s = $('#state');
+    s.className = offline ? 'bad' : '';
+    s.textContent = offline ? T(['Нет связи с сервером. Пробуем снова.', 'Сервермен байланыс жоқ. Қайта байқап жатырмыз.'])
+      : !rows ? T(['Загружаем таблицу.', 'Кесте жүктелуде.'])
+      : !rows.length ? T(['Пока пусто. Сыграй и стань первым.', 'Әзірге бос. Ойнап, бірінші бол.']) : '';
+    s.hidden = !s.textContent;
+    $('#table').hidden = !(rows && rows.length);
+  }
+  async function board() {
+    if (busy || document.hidden) return;
+    busy = true;
+    const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 4500);
+    try {
+      const res = await fetch('/api/leaderboard', { signal: stop.signal, cache: 'no-store' });
+      if (!res.ok) throw new Error(res.status);
+      const next = (await res.json()).filter(r => r.points > 0);
+      if (JSON.stringify(next) !== JSON.stringify(rows)) {
+        rows = next;
+        $('#board').replaceChildren(...rows.map((r, i) => {
+          const tr = tag('tr'); tr.append(tag('td', i + 1), tag('td', r.name, 'who'), tag('td', r.answers, 'num'), tag('td', r.points, 'num pts')); return tr; // только textContent
+        }));
+      }
+      offline = false;
+    } catch (e) { offline = true; }
+    clearTimeout(timer); busy = false; drawState();
+  }
+
+  /* ---------- мини-игры стартера открываются только с именем ---------- */
+  let goal = '';
+  const stored = () => { try { return localStorage.getItem('player.name') || ''; } catch (e) { return ''; } };
+  $$('a.mini').forEach(a => a.addEventListener('click', e => { if (stored()) return; e.preventDefault(); goal = a.href; $('#ask').hidden = false; $('#name').focus(); }));
+  $('#ask').addEventListener('submit', e => {
+    e.preventDefault(); const n = $('#name').value.trim(); if (!n) { $('#name').value = ''; $('#name').focus(); return; }
+    try { localStorage.setItem('player.name', n); location.href = goal; } catch (err) { /* без хранилища мини-игры не работают */ }
+  });
+
+  /* ---------- рисунки: тот же код, что рисует саму игру ---------- */
+  const look = id => D.NPCS[id].look;
+  const MATE = A && Object.assign({}, A.HERO, { top: '#b5533c' });
+  function people() {
+    const g = $('#people').getContext('2d');
+    ['commander', 'keeper', 'elder', 'warrior', 'craftsman'].forEach((id, i) => g.drawImage(A.charFrame(look(id), 'down', 0), i * 31, 1));
+    const p = $('#pair').getContext('2d');
+    [[A.HERO, 10], [MATE, 48]].forEach(([l, x]) => { p.drawImage(A.O.shadow(), x + 2, 33); p.drawImage(A.charFrame(l, 'down', 0), x, 4); });
+  }
+
+  const cv = $('#scene'); let still = null, spots = null, tick = 0, ring, fire, walk, drawnW = 0, drawnH = 0;
+  const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+  function scene(force) {
+    const bw = cv.clientWidth, bh = cv.clientHeight; if (!bw || (force !== true && bw === drawnW && Math.abs(bh - drawnH) < 80)) return;
+    drawnW = bw; drawnH = bh;
+    const wide = bw >= 900, k = bw >= 1500 ? 4 : wide ? 3 : 2, w = Math.ceil(bw / k), h = Math.ceil(bh / k);
+    cv.width = w; cv.height = h;
+    const ground = Math.round(h * (wide ? .64 : .58)), cx = Math.round(w * (wide ? .7 : .5)), base = ground + Math.round((h - ground) * .5);
+    const land = A.steppe({ w, h: 190 + h - ground, river: [[-400, 0], [-400, 900]], bridge: { x: -900, y: -900 }, paths: [[[cx, 190 + base - ground], [cx - 30, 190 + h - ground + 20]], [[cx, 190 + base - ground], [w + 20, 190 + base - ground - 14]]], yards: [[cx, 190 + base - ground, 60]] });
+    still = A.mk(w, h); const g = still.getContext('2d'), put = (c, x, y) => g.drawImage(c, Math.round(x - c.width / 2), Math.round(y - c.height));
+    g.drawImage(land, 0, ground - 190);
+    put(A.O.kurgan(), cx + (wide ? 118 : 58), ground + 12);
+    if (wide) put(A.O.yurt(), cx - 132, ground + 26);
+    put(A.O.yurt(), cx - (wide ? 78 : 66), ground + 16);
+    if (wide) { put(A.O.spruce(), cx + 60, ground + 4); put(A.O.horse()[0], cx + 160, base + 6); put(A.O.bush(), cx - 170, base + 16); }
+    /* сумерки: под текстом сплошная ночь, дальше она редеет точками, как в старых играх */
+    const box = cv.getBoundingClientRect(), lead = $('.lead').getBoundingClientRect(), title = $('h1').getBoundingClientRect();
+    const solidY = wide ? 0 : (lead.bottom - box.top + 10) / k, solidX = wide ? (Math.max(lead.right, title.left + 570) - box.left + 10) / k : 0;
+    const im = g.getImageData(0, 0, w, h), d = im.data;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4, up = 1 - (y - solidY) / (ground - solidY - (wide ? 30 : 0)), left = wide ? 1 - (x - solidX) / (w * .16) : 0;
+      const night = Math.max(up, left), dot = (BAYER[(y % 4) * 4 + x % 4] + .5) / 16;
+      if (night > dot) { d[i] = 22; d[i + 1] = 39; d[i + 2] = 46; } else { d[i] *= .74; d[i + 1] *= .76; d[i + 2] *= .86; }
+      d[i + 3] = 255;
+    }
+    g.putImageData(im, 0, 0);
+    spots = { cx, base, wide };
+    frame();
+  }
+  function frame() {
+    if (!still) return;
+    const g = cv.getContext('2d'), { cx, base, wide } = spots, at = (c, x, y) => g.drawImage(c, Math.round(x - c.width / 2), Math.round(y - c.height));
+    const man = (c, x, y) => { at(A.O.shadow(), x, y + 3); at(c, x, y); };
+    g.drawImage(still, 0, 0);
+    at(ring[tick % 4], cx, base);
+    man(A.charFrame(look('elder'), 'down', 0), cx + (wide ? 120 : -62), base + (wide ? 10 : 6));
+    at(fire[tick % 4], cx + (wide ? 92 : 66), base + 16);
+    man(A.charFrame(look('commander'), 'down', 0), cx + (wide ? 66 : 42), base + 16);
+    man(walk, cx - 8, base + 24);
+  }
+
+  try {
+    ring = A.O.portal(true); fire = A.O.fire(); walk = A.charFrame(A.HERO, 'up', 0);
+    people(); scene(); addEventListener('resize', scene); document.fonts.ready.then(() => scene(true));
+    let seen = true; new IntersectionObserver(e => { seen = e[0].isIntersecting; }).observe(cv);
+    setInterval(() => { if (seen && !document.hidden && !calm.matches) { tick++; frame(); } }, 160);
+  } catch (e) { console.warn('Рисунки игры не загрузились', e); }
+
+  setLang(); board(); setInterval(board, 5000);
+  document.addEventListener('visibilitychange', board);
+  addEventListener('pageshow', e => { if (e.persisted) { lang = readPref().lang === 1 ? 1 : 0; setLang(); } }); // вернулись из игры кнопкой «назад»
+})();
 </script>
+</body>
 </html>

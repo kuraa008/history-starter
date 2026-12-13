@@ -69,7 +69,7 @@
     if (L.apron && !back) b(side ? 12 : dia ? 10 : 8, 20, side ? 4 : dia ? 7 : 8, 10, L.apron);
     if (L.cape && back) b(6, 18, dia ? 11 : 12, 14, L.cape);
     if (L.pack && back) { const x = dia ? 6 : 8; b(x, 18, 8, 8, '#8a6238'); r(x, 21, 8, 1, '#5a3a22'); }
-    if (L.hat === 'pointedGold' && !back) for (let y = 19; y < 24; y += 2) for (let x = bx + (y % 4 ? 1 : 2); x < bx + bw - 1; x += 3) r(x, y, 1, 1, gold);
+    if ((L.hat === 'pointedGold' || L.plates) && !back) for (let y = 19; y < 24; y += 2) for (let x = bx + (y % 4 ? 1 : 2); x < bx + bw - 1; x += 3) r(x, y, 1, 1, gold);
     /* ближние руки */
     if (side || dia) {
       const x = side ? 10 : back ? 15 : 6; (run && go ? bent : straight)(x, arm, sleeve, 3);
@@ -116,6 +116,22 @@
     else if (L.hat === 'cap') { r(7, 6, 10, 4, k); r(8, 5, 8, 1, k); r(7, 9, 10, 1, shade(k, .7)); }
     else if (L.hat === 'fur') { r(6, 6, 12, 4, k); r(7, 4, 10, 2, shade(k, 1.2)); for (let x = 6; x < 18; x += 2) r(x, 9, 1, 1, shade(k, 1.35)); }
     else if (L.hat === 'tall') { r(7, 1, 10, 9, k); r(7, 8, 10, 2, gold); r(7, 4, 10, 1, shade(k, .75)); }
+    /* головные уборы Казахского ханства */
+    else if (L.hat === 'helmet') { /* дулыға: остроконечный шлем с бармицей */
+      r(7, 5, 10, 5, k); r(8, 3, 8, 2, k); r(10, 1, 4, 2, k); r(11, 0, 2, 1, gold); r(7, 9, 10, 1, gold); r(9, 4, 1, 5, shade(k, 1.25));
+      const m = shade(k, .78); if (back) r(6, 10, dia ? 9 : 12, 8, m); else if (side) r(7, 10, 3, 8, m); else if (dia) { r(6, 10, 3, 8, m); r(9, 17, 7, 2, m); } else { r(6, 10, 2, 8, m); r(16, 10, 2, 8, m); r(8, 17, 8, 2, m); }
+    }
+    else if (L.hat === 'borik') { /* бөрік: высокий верх, меховая опушка; у знати перо филина — үкі */
+      r(8, 2, 8, 5, k); r(9, 1, 6, 1, k); r(8, 4, 8, 1, gold); r(6, 7, 12, 3, '#6b4a30'); for (let x = 6; x < 18; x += 2) r(x, 7, 1, 1, '#8a6a48');
+      if (L.uki) { r(14, 0, 1, 3, '#f4efe2'); r(15, 0, 1, 1, '#2a1712'); }
+    }
+    else if (L.hat === 'takiya') { r(7, 6, 10, 3, k); r(8, 5, 8, 1, k); for (let x = 8; x < 16; x += 2) r(x, 7, 1, 1, gold); }
+    else if (L.hat === 'turban') { r(6, 5, 12, 5, k); r(7, 3, 10, 2, k); r(6, 7, 12, 1, shade(k, .85)); r(8, 4, 8, 1, shade(k, .9)); }
+    else if (L.hat === 'kimeshek') { /* кимешек: белое покрывало замужней женщины */
+      const w = '#f4efe2', w2 = '#ddd5c2';
+      r(6, 4, 12, 6, w); r(7, 3, 10, 1, w); r(6, 6, 12, 1, gold);
+      if (back) r(6, 10, dia ? 9 : 12, 10, w2); else if (side) { r(7, 10, 3, 9, w2); r(14, 17, 3, 2, w); } else if (dia) { r(6, 10, 4, 9, w2); r(10, 17, 7, 3, w); } else { r(6, 10, 2, 9, w2); r(16, 10, 2, 9, w2); r(8, 17, 8, 3, w); r(10, 19, 4, 2, w); }
+    }
     /* на бегу корпус наклонён вперёд */
     if (lean) { const t = mk(FW, FH), q = t.getContext('2d'); q.drawImage(c, 0, 22, FW, 14, 0, 22, FW, 14); q.drawImage(c, 0, 0, FW, 22, 1, 0, FW, 22); c = t; g = q; }
     outline(c);
@@ -127,6 +143,8 @@
     if (it === 'sword' && !side) { r(back ? 16 : 7, 24, 1, 8, '#c9a24c'); r(back ? 15 : 6, 23, 3, 1, gold); }
     if (it === 'bag') { r(side ? 7 : 15, 23, 5, 5, '#a8793f'); r(side ? 7 : 15, 23, 5, 1, '#6d4a2b'); }
     if (it === 'brush' && !back) { r(19, 22, 1, 5, '#c9a24c'); r(19, 20, 1, 2, '#f0ead8'); }
+    if (it === 'dombra' && !back) { r(20, 10, 1, 13, '#6d4a2b'); r(19, 9, 3, 2, '#4b2e1e'); r(18, 22, 5, 4, '#b07a3f'); r(19, 26, 3, 2, '#b07a3f'); r(20, 23, 1, 1, '#3a2215'); }
+    if (it === 'shield' && !back) { const x0 = side ? 13 : 1; r(x0 + 1, 19, 6, 9, '#8a6238'); r(x0, 21, 8, 5, '#8a6238'); r(x0 + 3, 22, 2, 3, gold); }
     return c;
   }
   /* лист: 5 строк (ракурсы) × кадры */
@@ -167,6 +185,11 @@
       }
     };
   }
+  /* тень одного рисунка; место картинки: левый край − 3, линия опоры − 4 */
+  function shadowOf(c, foot, flip, sun) {
+    const m = shadowMask(c.width + Math.ceil(foot * sun.dx) + 6, Math.ceil(foot * sun.dy) + 9);
+    m.cast(pixels(c), 0, 0, c.width, foot, 3, 4, flip, sun); m.contact(3 + c.width / 2, 4, 17, 3, 1); return m.bake(sun.k);
+  }
   /* тени всех кадров персонажа: строки 0–4 — вправо, 5–9 — влево */
   function shadowSheet(sheet, sun) {
     const n = sheet.width / FW, w = FW + Math.ceil(FOOT * sun.dx) + 6, h = Math.ceil(FOOT * sun.dy) + 9, im = pixels(sheet), m = shadowMask(w * n, h * 10);
@@ -198,6 +221,16 @@
   O.rack = () => { const c = mk(40, 34), g = c.getContext('2d'); R(g, 3, 10, 34, 2, '#6d4a2b'); R(g, 5, 8, 2, 24, '#6d4a2b'); R(g, 33, 8, 2, 24, '#6d4a2b'); [11, 17, 23, 29].forEach((x, i) => { R(g, x, 2, 1, 28, '#8a6238'); R(g, x - 1, i % 2 ? 2 : 4, 3, 4, '#cfd6d9'); }); return outline(c); };
   O.target = () => { const c = plot(26, 34, (x, y) => { const d = Math.hypot(x - 13, y - 13); return d < 11 ? (d < 3 ? '#d9542b' : d < 7 ? '#efe3c8' : '#a8793f') : (y > 22 && (x === 7 || x === 8 || x === 18 || x === 19) ? '#6d4a2b' : null); }); return outline(c); };
   O.banner = () => [0, 1].map(f => { const c = mk(30, 60), g = c.getContext('2d'); R(g, 4, 2, 2, 56, '#6d4a2b'); for (let x = 0; x < 20; x++) { const o = Math.round(Math.sin(x * .45 + f * 2.2) * 1.5); R(g, 6 + x, 5 + o, 1, 16 - Math.floor(x / 4), x % 6 < 1 ? '#d9a441' : '#a63d2f'); } return outline(c); });
+  /* конь под седлом: 4 кадра скачки */
+  O.mount = () => [0, 1, 2, 3].map(f => {
+    const k = '#8a5230', d = shade(k, .6), c = mk(50, 40), g = c.getContext('2d'), up = f % 2 ? -1 : 0;
+    const legs = [[10, 14, 30, 34], [6, 16, 28, 38], [10, 14, 30, 34], [13, 9, 34, 27]][f];
+    legs.forEach((x, i) => R(g, x, 25 + up, 3, f % 2 ? 10 : 12, i % 2 ? shade(k, .78) : k));
+    B(g, 8, 15 + up, 29, 12, k); R(g, f % 2 ? 2 : 5, 15 + up, f % 2 ? 6 : 3, f % 2 ? 4 : 13, d);
+    B(g, 33, 7 + up, 7, 13, k); B(g, 36, 5 + up, 10, 6, k); R(g, 32, 4 + up, 3, 13, d); R(g, 41, 6 + up, 1, 1, '#111'); R(g, 43, 9 + up, 3, 1, '#f0b94a');
+    R(g, 15, 14 + up, 13, 5, '#a63d2f'); R(g, 15, 18 + up, 13, 1, '#f0b94a'); R(g, 34, 14 + up, 5, 1, '#f0b94a');
+    return outline(c);
+  });
   O.horse = (k = '#8a5230') => [0, 1].map(f => { const c = mk(46, 38), g = c.getContext('2d'), d = shade(k, .65); [10, 14, 28, 32].forEach((x, i) => R(g, x, 24, 3, 12, i % 2 ? shade(k, .8) : k)); B(g, 8, 13, 27, 12, k); R(g, 5, 14, 3, 14, d); if (f) { B(g, 32, 16, 6, 10, k); B(g, 34, 24, 9, 6, k); R(g, 31, 14, 3, 9, d); } else { B(g, 32, 6, 6, 12, k); B(g, 34, 4, 9, 6, k); R(g, 31, 4, 3, 11, d); R(g, 39, 5, 1, 1, '#111'); } return outline(c); });
   O.sheep = () => [0, 1].map(f => { const c = mk(24, 20), g = c.getContext('2d'); [6, 9, 14, 17].forEach(x => R(g, x, 12, 2, 6, '#3f332b')); B(g, 4, 5, 16, 9, '#e9e0cd'); for (let i = 0; i < 8; i++) R(g, 5 + i * 2, 5 + (i % 3) * 2, 1, 1, '#cbbfa6'); B(g, 18, f ? 10 : 4, 5, 5, '#4b3d33'); return outline(c); });
   O.fence = () => { const c = mk(36, 18), g = c.getContext('2d'); R(g, 0, 5, 36, 2, '#8a6238'); R(g, 0, 10, 36, 2, '#7a5430'); [2, 17, 32].forEach(x => B(g, x, 2, 3, 14, '#6d4a2b')); return c; };
@@ -239,7 +272,7 @@
   function paint(w, h, fn) { const c = mk(w, h), g = c.getContext('2d'), im = g.createImageData(w, h), d = im.data; let i = 0; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const k = fn(x, y); d[i++] = k[0]; d[i++] = k[1]; d[i++] = k[2]; d[i++] = 255; } g.putImageData(im, 0, 0); return c; }
 
   function steppe(M) {
-    const grass = pal(['#8c8446', '#a39a52', '#b8ab5c', '#cbbb6c']), green = pal(['#6d8040', '#84954a', '#9aa855']), dirt = pal(['#a98353', '#c09a66', '#d2ae79']), sand = pal(['#cdb47c', '#dfc992']), water = pal(['#2c6c80', '#3b8496', '#57a3ad']), far = pal(['#5c6f80', '#778a98', '#93a4ac']), near = pal(['#4d5348', '#6b6d58', '#8c8a6c']), snow = pal(['#c4d2da', '#eef4f5']), sky = pal(['#9cc3cf', '#e4dcc0']);
+    const grass = pal(M.dry ? ['#a38d55', '#b9a262', '#cbb371', '#dac384'] : ['#8c8446', '#a39a52', '#b8ab5c', '#cbbb6c']), green = pal(['#6d8040', '#84954a', '#9aa855']), dirt = pal(['#a98353', '#c09a66', '#d2ae79']), sand = pal(['#cdb47c', '#dfc992']), water = pal(['#2c6c80', '#3b8496', '#57a3ad']), far = pal(['#5c6f80', '#778a98', '#93a4ac']), near = pal(['#4d5348', '#6b6d58', '#8c8a6c']), snow = pal(['#c4d2da', '#eef4f5']), sky = pal(['#9cc3cf', '#e4dcc0']);
     const r1 = x => 70 + noise(x * .011, 3) * -58 + noise(x * .05, 9) * 22, r2 = x => 128 - noise(x * .014, 21) * 52 + noise(x * .07, 5) * 14;
     const bridge = M.bridge;
     return paint(M.w, M.h, (x, y) => {
@@ -256,6 +289,8 @@
       if (rd < 32) return ramp(sand, n, x, y);
       let pd = 1e9; for (const p of M.paths) pd = Math.min(pd, segDist(x, y, p)); pd += n * 9;
       if (pd < 15) return ramp(dirt, .25 + n * .7, x, y);
+      /* мощённая жжёным кирпичом площадь у городских ворот */
+      for (const [x0, y0, x1, y1] of M.plazas || []) if (x > x0 && x < x1 && y > y0 && y < y1) { const row = Math.floor((y - y0) / 6), sx = (x + (row % 2) * 6) % 12; return sx === 0 || (y - y0) % 6 === 0 ? [140, 96, 64] : ramp(pal(['#b98a5e', '#c99a6c', '#d6aa7c']), .3 + n * .6, x, y); }
       for (const [cx, cy, r] of M.yards) if (Math.hypot(x - cx, (y - cy) * 1.4) + n * 26 < r) return ramp(dirt, .35 + n * .6, x, y);
       const s = hash(x, y); if (s > .994) return [226, 214, 150]; if (s < .004) return [196, 96, 72];
       return rd < 90 ? ramp(green, n * 1.1 + (90 - rd) * -.002, x, y) : ramp(grass, n * 1.15 - .05, x, y);
@@ -274,5 +309,5 @@
     });
   }
 
-  window.ART = { FW, FH, FOOT, DIRS, STRIDE, WALK0, RUN0, ROW, mk, O, HERO, charSheet, charFrame, shadowMask, shadowSheet, pixels, steppe, room, segDist, hash };
+  window.ART = { FW, FH, FOOT, DIRS, STRIDE, WALK0, RUN0, ROW, mk, O, HERO, charSheet, charFrame, shadowMask, shadowSheet, shadowOf, pixels, steppe, room, segDist, hash, R, B, plot, outline, ramp, shade, EXTRA: [] };
 })();
