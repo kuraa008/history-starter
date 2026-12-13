@@ -22,6 +22,21 @@ func gameRoutes() {
 	http.HandleFunc("POST /api/rooms/join", postRoomJoin)
 	http.HandleFunc("GET /api/rooms", getRoom)
 	http.HandleFunc("POST /api/rooms/here", postHere) // live.go
+	http.HandleFunc("GET /api/chapters", getChapters) // chapters.go
+	http.HandleFunc("GET /api/rating", getRating)     // chapters.go
+}
+
+// opened отвечает 403, если глава игроку ещё закрыта (см. chapters.go).
+func opened(w http.ResponseWriter, r *http.Request, player, epoch string) bool {
+	open, err := chapterOpen(r.Context(), player, epoch)
+	if err != nil {
+		fail(w, err)
+		return false
+	}
+	if !open {
+		http.Error(w, "глава закрыта: пройди проверку предыдущей главы хотя бы на 80%", http.StatusForbidden)
+	}
+	return open
 }
 
 // request - все поля, которые может прислать игра.
@@ -85,7 +100,7 @@ func getProgress(w http.ResponseWriter, r *http.Request) {
 // POST /api/progress {player, epoch, stage, findings} - сохранить этап и архив
 func postProgress(w http.ResponseWriter, r *http.Request) {
 	in, ok := readRequest(w, r)
-	if !ok || !knownEpoch(w, in.Epoch) {
+	if !ok || !knownEpoch(w, in.Epoch) || !opened(w, r, in.Player, in.Epoch) {
 		return
 	}
 	badFinding := func(f Finding) bool {
@@ -133,6 +148,9 @@ func postQuizAnswer(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "нужны question и answer", http.StatusBadRequest)
 		return
 	}
+	if !opened(w, r, in.Player, q.Epoch) {
+		return
+	}
 	correct := q.check(in.Answer)
 	saved, err := recordAnswer(r.Context(), Answer{
 		Player: in.Player, Room: in.Room, Game: "quiz", Run: in.Run, Question: q.ID,
@@ -159,7 +177,7 @@ func postQuizAnswer(w http.ResponseWriter, r *http.Request) {
 // POST /api/rooms {player, epoch} - создать комнату, в ответ придёт код
 func postRoom(w http.ResponseWriter, r *http.Request) {
 	in, ok := readRequest(w, r)
-	if !ok || !knownEpoch(w, in.Epoch) {
+	if !ok || !knownEpoch(w, in.Epoch) || !opened(w, r, in.Player, in.Epoch) {
 		return
 	}
 	code, err := createRoom(r.Context(), in.Player, in.Epoch)

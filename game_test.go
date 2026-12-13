@@ -229,3 +229,56 @@ func TestОтветБезВопросаНеПринимается(t *testing.T) 
 	code, _ := call(t, "POST", "/api/order/answer", `{"player":"Хитрец","a":"e-kz-issyk","b":"e-kz-tomiris","pick":"e-kz-tomiris"}`)
 	expect(t, "код ответа", code, http.StatusConflict)
 }
+
+func TestГлава2ОткрываетсяС80Процентов(t *testing.T) {
+	ctx := context.Background()
+	player := "Студент"
+	open := func() bool {
+		ok, err := chapterOpen(ctx, player, "khanate")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return ok
+	}
+	code, _ := call(t, "POST", "/api/progress", `{"player":"Студент","epoch":"khanate","stage":"lab","findings":[]}`)
+	expect(t, "глава 2 без проверки главы 1", code, http.StatusForbidden)
+
+	// попытка 1: семь верных, три ошибки по два раза - 70%
+	qs := epochQuestions("saka")
+	for i, q := range qs {
+		answer := right(q.ID)
+		if full := findQuestion(q.ID); full.Type == "text" {
+			answer = full.Accept[0]
+		}
+		if i < 3 {
+			answer = "0,0,0,0,0"
+			call(t, "POST", "/api/quiz/answer", `{"player":"Студент","run":"r1","question":"`+q.ID+`","answer":"`+answer+`"}`)
+		}
+		call(t, "POST", "/api/quiz/answer", `{"player":"Студент","run":"r1","question":"`+q.ID+`","answer":"`+answer+`"}`)
+	}
+	best, _ := bestResult(ctx, player, "saka")
+	expect(t, "лучший процент после первой попытки", best, 70)
+	expect(t, "глава 2 открыта при 70%", open(), false)
+
+	// попытка 2: всё верно - 100%
+	for _, q := range qs {
+		answer := right(q.ID)
+		if full := findQuestion(q.ID); full.Type == "text" {
+			answer = full.Accept[0]
+		}
+		call(t, "POST", "/api/quiz/answer", `{"player":"Студент","run":"r2","question":"`+q.ID+`","answer":"`+answer+`"}`)
+	}
+	expect(t, "глава 2 открыта при 100%", open(), true)
+	code, _ = call(t, "POST", "/api/progress", `{"player":"Студент","epoch":"khanate","stage":"lab","findings":[]}`)
+	expect(t, "сохранить прогресс главы 2", code, http.StatusOK)
+}
+
+func TestРейтингВсехУчастников(t *testing.T) {
+	w := httptest.NewRecorder()
+	http.DefaultServeMux.ServeHTTP(w, httptest.NewRequest("GET", "/api/rating", nil))
+	var list []map[string]any
+	json.Unmarshal(w.Body.Bytes(), &list)
+	var players int
+	db.QueryRow(context.Background(), `SELECT count(*) FROM players`).Scan(&players)
+	expect(t, "в рейтинге все игроки", len(list), players)
+}

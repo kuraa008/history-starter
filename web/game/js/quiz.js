@@ -88,10 +88,11 @@
   }
   function result() {
     const r = G.s.result, ok = r.pct >= G.PASS, q = G.quests(), row = (k, v, s) => h('div', {}, h('dt', {}, U(k)), h('dd', {}, v, s ? h('small', {}, s) : null)); i = D.QUIZ.length;
-    frame([h('div', { class: 'res ' + (ok ? 'ok' : 'no') }, h('div', { class: 'mark' }, h('b', {}, String(r.grade)), h('span', {}, U('grade'))), h('div', {}, h('h2', {}, U('result')), h('p', {}, U(ok ? 'pass' : 'fail')))),
+    frame([h('div', { class: 'res ' + (ok ? 'ok' : 'no') }, h('div', { class: 'mark' }, h('b', {}, String(r.grade)), h('span', {}, U('grade'))), h('div', {}, h('h2', {}, U('result')), h('p', {}, U(!ok ? 'fail' : D.CH.id === 'saka' && r.pct < D.NEED ? 'pass60' : 'pass')))),
       h('dl', { class: 'stats' }, row('correct', `${r.right} / ${D.QUIZ.length}`, r.half ? `${r.half} ${U('helped')}` : ''), row('incorrect', String(r.wrong)), row('total', r.total + ' ' + U('points')), row('studied', r.studied + '%'), row('tasks', q.filter(x => x.done).length + ' / ' + q.length)),
       r.bad.length ? [h('h3', {}, U('mistakes')), h('div', { class: 'memory small' }, r.bad.map(z => { const m = z.mem.find(x => x.photo); return h('div', { class: 'rep' }, m ? pic(m.photo, false) : bust(z.mem[0].npc), h('div', {}, h('b', {}, T(z.q)), h('p', {}, T(z.ex)))); }))] : null,
-      h('footer', {}, btn(U('review'), () => window.UI.archiveThen('npcs', result), ok ? '' : 'main'), btn(U('again'), begin), btn(U('close'), window.UI.close, ok ? 'main' : ''))]);
+      h('footer', {}, btn(U('review'), () => window.UI.archiveThen('npcs', result), ok ? '' : 'main'), btn(U('again'), begin, D.CH.id === 'saka' && ok && r.pct < D.NEED ? 'main' : ''),
+        D.CH.id === 'saka' && r.pct >= D.NEED ? btn('⏳ ' + U('tonext'), () => D.switchChapter('khanate'), 'main next') : btn(U('close'), window.UI.close, ok && !(D.CH.id === 'saka' && r.pct < D.NEED) ? 'main' : ''))]);
   }
   function begin() { i = 0; log = []; run = Date.now().toString(36) + Math.random().toString(36).slice(2, 8); ask(); }
   window.QUIZ = {

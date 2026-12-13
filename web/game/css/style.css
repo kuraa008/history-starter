@@ -48,20 +48,54 @@ a{color:var(--madder)}
 /* имя и комната */
 .field{justify-content:flex-start}.sheet input{font:600 1.2rem var(--text);width:min(300px,100%);padding:.5rem .9rem;min-height:44px;border:3px solid var(--ink2);background:#fff;color:var(--ink)}
 .sheet:has(.field),.sheet:has(.code){max-width:600px}.sheet .abody>.btn{justify-self:start}.code{font:900 3.6rem/1 var(--head);letter-spacing:.12em;color:var(--madder)}.err{color:var(--madder);font-weight:600}.err:empty{display:none}
-.title .who{margin-top:20px;display:block;background:none;color:#f7ecd3;box-shadow:inset 0 0 0 2px rgba(247,236,211,.5);overflow-wrap:anywhere}
 .roomline{background:var(--night);color:#f3ead4;border-left:5px solid var(--portal);padding:.5rem .8rem;font-size:.88rem;line-height:1.4;overflow-wrap:anywhere}.roomline>*{display:block}.roomline b{color:#8ff0e0;font-family:var(--head)}.roomline i{font-style:normal;font-weight:600}.roomline .me i{color:var(--gold)}
 #room{position:absolute;left:12px;bottom:12px;max-width:min(350px,58vw);opacity:.92}.touch #room{bottom:auto;right:12px;left:auto;top:170px;max-width:46vw;font-size:.76rem}.roomline small{font-size:inherit}.touch #room small{display:none}.exam .roomline{margin-bottom:.8rem}
 
-/* меню */
-#menu{position:absolute;inset:0;overflow:auto;background:linear-gradient(#132830 0 38%,#26505a 58%,#c08a4c 74%,#8a6a3c 74.2%,#6d5230);display:grid;grid-template-rows:1fr auto}
-.title{align-self:center;justify-self:center;width:min(620px,90vw);padding:28px 0 16px;color:#f7ecd3}
-.title h1{font-size:clamp(3.4rem,13vw,7.2rem);line-height:.86;font-weight:900;color:var(--gold);letter-spacing:.01em}.title h1 span{display:block;font-size:.27em;font-weight:600;color:#8ff0e0;margin-top:.5em;line-height:1}
-.title p{margin:1.1rem 0 1.3rem;font-size:1.08rem;max-width:34rem}
-.title nav{display:flex;flex-wrap:wrap;gap:10px}
-.cast{display:flex;justify-content:center;align-items:end;gap:clamp(0px,3vw,40px);height:clamp(90px,19vh,190px);overflow:hidden}
+/* меню: живая сцена эпохи, карточка с порталом, персонажи у костра */
+#menu{position:absolute;inset:0;overflow:auto;background:#0a1b24;display:grid;grid-template-rows:1fr auto;justify-items:center;isolation:isolate}
+#menu .scene{position:fixed;inset:0;z-index:-1;pointer-events:none}#menu .scene svg{width:100%;height:100%;display:block}
+.scene .tw{animation:tw 3.2s ease-in-out infinite}@keyframes tw{50%{opacity:.15}}
+.scene .clouds{animation:cloud 60s linear infinite alternate}@keyframes cloud{to{transform:translateX(220px)}}
+.scene .shoot{stroke-dasharray:100;stroke-dashoffset:100;opacity:0;animation:shoot 9s ease-in 2s infinite}@keyframes shoot{0%{stroke-dashoffset:100;opacity:0;transform:translate(0,0)}3%{opacity:1}8%{stroke-dashoffset:-100;opacity:0;transform:translate(-120px,55px)}100%{opacity:0}}
+.scene .moon{filter:drop-shadow(0 0 22px rgba(255,231,163,.55))}
+.title{position:relative;align-self:center;width:min(480px,92vw);margin:28px 0 10px;padding:26px 24px 20px;color:#f7ecd3;background:linear-gradient(160deg,rgba(14,30,36,.82),rgba(8,16,20,.9));backdrop-filter:blur(6px);border:1px solid rgba(240,185,74,.35);border-top:8px solid;border-image:var(--orn) 8 0 0 0/8px 0 0 0;box-shadow:0 18px 50px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.06);display:grid;gap:14px}.title.enter{animation:rise .7s cubic-bezier(.2,.8,.2,1)}
+@keyframes rise{from{opacity:0;transform:translateY(24px) scale(.98)}}
+.title .ring{position:absolute;left:50%;top:-6px;width:250px;height:250px;margin-left:-125px;border-radius:50%;z-index:-1;pointer-events:none;background:conic-gradient(from 0deg,transparent 0 8%,#62e6d2 12%,transparent 20% 33%,#f0b94a 40%,transparent 48% 60%,#a63d2f 68%,transparent 76% 88%,#62e6d2 95%,transparent);-webkit-mask:radial-gradient(circle,transparent 58%,#000 60%,#000 66%,transparent 68%);mask:radial-gradient(circle,transparent 58%,#000 60%,#000 66%,transparent 68%);opacity:.75;filter:blur(.5px) drop-shadow(0 0 12px #62e6d2);animation:spin 14s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.title h1{font-size:clamp(3rem,11vw,5.2rem);line-height:.86;font-weight:900;letter-spacing:.02em;text-align:center;background:linear-gradient(#fff1c2,#f0b94a 55%,#b8741f);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 3px 0 #3a210f) drop-shadow(0 0 18px rgba(240,185,74,.4));padding-top:34px}
+.title h1 span{display:block;font-size:.28em;font-weight:600;margin-top:.5em;line-height:1;letter-spacing:.32em;background:linear-gradient(90deg,#8ff0e0,#62e6d2);-webkit-background-clip:text;background-clip:text;color:transparent;filter:none}
+.title p{font-size:.98rem;line-height:1.45;text-align:center;opacity:.9;margin:0}
+.chap{justify-self:center;display:flex;flex-wrap:wrap;justify-content:center;gap:.2rem .6rem;align-items:baseline;padding:.35rem 1rem;border:2px solid var(--gold);border-radius:999px;color:#f7ecd3;font-family:var(--head);background:rgba(240,185,74,.08);transition:background .2s,transform .2s}.chap b{color:var(--gold)}.chap span{font-size:.85rem;opacity:.85}.chap:hover{background:rgba(240,185,74,.2);transform:translateY(-1px)}
+.title nav{display:grid;gap:10px}.title nav.go{grid-template-columns:1fr 1fr}.title nav.go>.btn:only-child,.title nav.go>.next{grid-column:1/-1}.title nav.more{grid-template-columns:repeat(auto-fit,minmax(78px,1fr))}
+.title nav.more .btn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.3rem;padding:.6rem .3rem;min-height:70px;font-size:.8rem;line-height:1.15;border-radius:6px;background:rgba(241,230,204,.1);color:#f7ecd3;box-shadow:inset 0 0 0 1px rgba(241,230,204,.22);transition:background .2s,transform .2s}
+.title nav.more .btn:hover{background:rgba(240,185,74,.22);transform:translateY(-2px)}.ico{font-size:1.45rem;line-height:1;filter:drop-shadow(0 2px 0 rgba(0,0,0,.35))}
+.btn.big{position:relative;overflow:hidden;min-height:60px;font-size:1.18rem;display:grid;place-content:center;line-height:1.15}.btn.big small{display:block;font:500 .78rem var(--text);opacity:.85}
+.btn.big.main{background:linear-gradient(#c24a34,#8f2c20);box-shadow:inset 0 -4px 0 rgba(0,0,0,.25),0 6px 18px rgba(166,61,47,.45)}
+.btn.big.main::after{content:"";position:absolute;top:0;bottom:0;width:40%;left:-60%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.35),transparent);animation:shine 3.6s ease-in-out infinite}
+@keyframes shine{0%,55%{left:-60%}100%{left:130%}}
+.btn.next{background:linear-gradient(#2b9fb0,#1d6f80)!important;color:#fff}
+.title .foot{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding-top:12px;border-top:1px solid rgba(247,236,211,.15)}
+.title .who{background:none;color:#f7ecd3;box-shadow:inset 0 0 0 2px rgba(247,236,211,.35);text-align:left;padding:.35rem .9rem;min-height:44px;max-width:60%;overflow-wrap:anywhere}.title .who small{display:block;font:500 .72rem var(--text);opacity:.7}
+.title .seg{background:rgba(0,0,0,.35);border-radius:999px}.title .seg button{min-width:52px;text-align:center;border-radius:999px}
+.cast{display:flex;justify-content:center;align-items:end;gap:clamp(4px,3vw,40px);height:clamp(84px,18vh,170px);width:100%;overflow:hidden;padding:0 8px}
+.cast .bust{height:100%;width:auto;min-width:0;flex:0 1 auto;object-fit:contain;transform-origin:bottom;animation:bob 2.6s ease-in-out infinite;filter:drop-shadow(0 0 10px rgba(240,150,60,.25))}
+.cast .bust:nth-child(2){animation-delay:-.6s}.cast .bust:nth-child(4){animation-delay:-1.3s}.cast .bust:nth-child(5){animation-delay:-1.9s}.cast .bust:nth-child(6){animation-delay:-.9s}
+.cast .fire{height:46%;animation:none;filter:drop-shadow(0 0 16px #f59a35) drop-shadow(0 0 30px rgba(245,154,53,.6))}
+@keyframes bob{50%{transform:translateY(-4px) scaleY(1.015)}}
+@media (max-width:420px){.cast .bust:nth-child(1),.cast .bust:nth-child(6){display:none}.title{padding:22px 16px 16px}.title nav.more .btn{font-size:.74rem;min-height:64px}}
+@media (prefers-reduced-motion:reduce){.scene *,.title,.title .ring,.btn.big.main::after,.cast .bust{animation:none!important}}
+/* рейтинг */
+.sheet:has(.rating){max-width:680px}.rating .muted{color:var(--ink2)}
+.podium{display:grid;grid-template-columns:repeat(3,1fr);align-items:end;gap:10px;margin:.8rem 0 1.1rem}
+.pod{display:grid;justify-items:center;gap:2px;padding:.7rem .4rem;text-align:center;background:linear-gradient(#fff6dc,#ecd9a8);border-top:5px solid var(--gold);overflow-wrap:anywhere}.pod .medal{font-size:2rem;line-height:1}.pod b{font-family:var(--head)}.pod strong{font:900 1.5rem var(--head);color:var(--madder)}.pod small{color:var(--ink2);font-size:.75rem}
+.pod.p1{min-height:150px;border-top-color:#f0b94a;box-shadow:0 6px 18px rgba(224,169,63,.35)}.pod.p2{min-height:122px;border-top-color:#b9c4c7}.pod.p3{min-height:104px;border-top-color:#c98a4a}.pod.me{outline:3px solid var(--portal)}
+.rlist{list-style:none;padding:0;display:grid;gap:4px}.rlist li{display:grid;grid-template-columns:2.6rem 1fr auto auto 4.5rem;align-items:center;gap:.6rem;padding:.45rem .7rem;background:var(--felt2)}.rlist li:nth-child(odd){background:#ecdcb4}.rlist li.me{background:#b9ded2;box-shadow:inset 4px 0 0 var(--portal)}
+.rlist .pl{font:700 1.05rem var(--head);text-align:center}.rlist .nm{font-weight:600;overflow-wrap:anywhere}.rlist .nm small{color:var(--ink2)}.rlist .an{font-size:.8rem;color:var(--ink2);white-space:nowrap}.rlist .pt{font:800 1.1rem var(--head);text-align:right;color:var(--madder)}
+.cbs{display:flex;gap:3px}.cb{font:700 .72rem var(--head);font-style:normal;width:1.3rem;height:1.3rem;display:grid;place-items:center;background:var(--ink);color:var(--gold);border-radius:50%}
+@media (max-width:520px){.rlist li{grid-template-columns:2.2rem 1fr auto 3.6rem}.rlist .an{display:none}}
+.chapters .best{display:block;color:var(--portal);font-weight:700}.chapters .lock{color:var(--madder);font-weight:600;max-width:12rem}
 .bust{image-rendering:pixelated;display:block}.cast .bust{height:100%;width:auto}
 .seg{display:inline-flex;background:rgba(44,26,19,.16);padding:4px;gap:4px;flex-wrap:wrap}.seg button{padding:.4rem .9rem;min-height:40px;font-weight:600}.seg button[aria-pressed=true]{background:var(--gold);color:var(--ink)}
-.title .seg{margin-top:20px;background:rgba(0,0,0,.28)}
 
 /* окна */
 #modal{position:absolute;inset:0;background:rgba(14,24,29,.72);display:grid;place-items:center;z-index:20;padding:16px}
@@ -118,7 +152,7 @@ a{color:var(--madder)}
 #modal>.card{grid-template-columns:1fr}.card img{max-height:34vh}.item{grid-template-columns:96px 1fr}.item .bust{width:80px}.chrono li{grid-template-columns:1fr;gap:0}
 #quest{font-size:.78rem;top:64px;max-width:56vw}#mini{width:124px;top:64px}.say{font-size:1.02rem}h2{font-size:1.3rem}.memory{grid-template-columns:1fr 1fr;gap:8px}.memory .pic img,.memory .who .bust{height:130px}.memory .mapwrap{min-height:130px}.memory figcaption{font-size:.86rem}.memory.small{grid-template-columns:1fr}
 .mcard{padding:.5rem;font-size:.92rem}.mcard img{width:48px;height:48px}.mark{width:88px;height:88px}.mark b{font-size:3rem}}
-@media (max-height:480px){#modal{padding:0}#modal>.dialog{grid-template-columns:30% 1fr;grid-template-rows:1fr;height:100%}.say{min-height:3em}.title{padding:10px 0}.title h1{font-size:3rem}.title p{margin:.5rem 0}.cast{display:none}#mini{width:110px}}
+@media (max-height:480px){#modal{padding:0}#modal>.dialog{grid-template-columns:30% 1fr;grid-template-rows:1fr;height:100%}.say{min-height:3em}.title{padding:12px 18px;gap:8px;margin:8px 0}.title h1{font-size:2.6rem}.cast{display:none}#mini{width:110px}}
 @media (prefers-reduced-motion:reduce){.bust.talk,#toast.in{animation:none}}
 
 /* ---------- глава 2 «Казахское ханство»: войлок, марена, золото и бирюза Яссауи ---------- */
@@ -130,9 +164,10 @@ a{color:var(--madder)}
 .ch-khanate .st-era{background:linear-gradient(#e9b26a,#f3d79a 52%,#c9ad6a 52.4%,#a48a4e)}
 .ch-khanate .st-era::after{content:"";position:absolute;left:0;right:0;bottom:0;height:22px;background:var(--horn) left/40px 22px repeat-x}
 .ch-khanate .memory .who .bust{background:linear-gradient(#e9b26a,#f3d79a 60%,#b9a262 60.4%)}
-.ch-khanate #menu{background:linear-gradient(#1c1426 0 30%,#4a2a3a 50%,#c27a3e 70%,#a8834a 70.2%,#7d6234)}
 .ch-khanate #menu::before{content:"";position:absolute;left:0;right:0;top:0;height:22px;background:var(--horn) left/40px 22px repeat-x}
 .ch-khanate .title h1 span{color:#7fd6d6}
+.ch-khanate .title{border-top:0;border-image:none;padding-top:38px;background:var(--horn) top left/40px 22px repeat-x,linear-gradient(160deg,rgba(40,22,48,.85),rgba(20,11,30,.92));border-color:rgba(212,162,74,.4)}
+.ch-khanate .title .ring{top:10px;background:conic-gradient(from 0deg,transparent 0 8%,#5cc6c9 12%,transparent 20% 33%,#d4a24a 40%,transparent 48% 60%,#8c1c24 68%,transparent 76% 88%,#5cc6c9 95%,transparent);filter:blur(.5px) drop-shadow(0 0 12px #2b9fb0)}
 .ch-khanate #quest{border-left-color:var(--gold);background:rgba(28,20,38,.9)}
 .ch-khanate #tools button{background:rgba(28,20,38,.9)}
 .ch-khanate #prompt b,.ch-khanate .btn.main{background:var(--madder)}

@@ -16,10 +16,14 @@
   D.CH_LIST = LIST;
   /* сменить главу: запомнить, перезагрузить страницу и сразу начать игру */
   D.switchChapter = to => { try { localStorage.setItem(KEY, to); sessionStorage.setItem(AUTO, '1'); } catch (e) { /* приватный режим */ } location.reload(); };
+  /* глава оказалась закрыта (сервер не подтвердил 80%): вернуться в главу 1 и сказать почему */
+  D.lockedBack = () => { try { localStorage.setItem(KEY, 'saka'); sessionStorage.setItem('tarikh-locked', '1'); } catch (e) { /* приватный режим */ } location.reload(); };
+  D.wasLocked = () => { try { const v = sessionStorage.getItem('tarikh-locked'); sessionStorage.removeItem('tarikh-locked'); return !!v; } catch (e) { return false; } };
+  D.NEED = 80; // сколько процентов нужно в проверке главы 1, сервер проверяет то же (chapters.go)
   D.autoplay = () => { try { const v = sessionStorage.getItem(AUTO); sessionStorage.removeItem(AUTO); return !!v; } catch (e) { return false; } };
 
   /* глава 1 после зачёта зовёт во главу 2 */
-  D.UI.pass = ['Экспедиция зачтена. Открыта глава «Казахское ханство»: выбери её в меню «Главы».', 'Экспедиция қабылданды. «Қазақ хандығы» тарауы ашылды: оны «Тараулар» мәзірінен таңда.'];
+  D.UI.pass = ['Отлично, 80% и выше! Открыта глава «Казахское ханство» — жми «Дальше».', 'Керемет, 80% және одан жоғары! «Қазақ хандығы» тарауы ашылды — «Келесі» батырмасын бас.'];
   if (id !== 'khanate') return;
 
   const svg = name => () => window.ART.svg[name]();

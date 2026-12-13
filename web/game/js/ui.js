@@ -150,14 +150,34 @@ ${dot(77.45, 43.35, 'm_iss', 'start', 16)}${dot(78.3, 44, 'm_bes', 'start', -4)}
       h('div', { class: 'acts' }, inMenu ? null : btn(U('tomenu'), () => { G.save(); close(); menu(); }), G.s ? rb : null)
     ]);
   }
-  /* играть можно в главы из D.CH_LIST (см. ch2.js); другая глава открывается после перезагрузки страницы */
-  function chapters() {
+  /* главы: какие открыты и лучший процент знает сервер (chapters.go); глава 2 открывается с 80% в главе 1 */
+  async function chapters() {
     const ready = Object.fromEntries(Object.entries(D.CH_LIST).map(([id, c]) => [c.n, id]));
     const go = id => { close(); if (id !== D.CH.id) return D.switchChapter(id); named(() => play(!G.s)); };
-    sheet(U('chapters'), h('ol', { class: 'chapters' }, D.CHAPTERS.map(([t, d], i) => {
-      const id = ready[i], cur = id === D.CH.id, passed = cur && G.s && G.s.stage === 'done';
-      return h('li', { class: id ? 'on' + (cur ? ' cur' : '') : '' }, h('b', {}, String(i + 1)), h('div', {}, h('h3', {}, T(t)), h('small', {}, T(d))), id ? btn(passed ? U('done') : U('play'), () => go(id), cur ? 'main' : '') : h('em', {}, U('locked')));
-    })));
+    let info = {};
+    const list = h('ol', { class: 'chapters' });
+    const draw = () => list.replaceChildren(...D.CHAPTERS.map(([t, d], i) => {
+      const id = ready[i], cur = id === D.CH.id, st = info[id], open = id && (id === 'saka' || (st && st.open));
+      const passed = (st && st.best >= G.PASS) || (cur && G.s && G.s.stage === 'done');
+      const note = st && st.best ? h('small', { class: 'best' }, U('best') + ': ' + st.best + '%') : null;
+      const lock = id && !open ? h('em', { class: 'lock' }, '🔒 ' + U('need80')) : h('em', {}, U('locked'));
+      return h('li', { class: open ? 'on' + (cur ? ' cur' : '') : '' }, h('b', {}, String(i + 1)), h('div', {}, h('h3', {}, T(t)), h('small', {}, T(d)), note), open ? btn(passed ? '✓ ' + U('done') : U('play'), () => go(id), cur ? 'main' : '') : lock);
+    }));
+    draw(); sheet(U('chapters'), list);
+    if (window.NET.name) try { const r = await window.NET.get('chapters?player=' + encodeURIComponent(window.NET.name)); info = Object.fromEntries(r.chapters.map(c => [c.id, c])); draw(); } catch (e) { /* без сервера видна только глава 1 */ }
+  }
+  /* рейтинг всех участников */
+  async function rating() {
+    const box = h('div', { class: 'rating' }, h('p', { class: 'muted' }, U('ratingt')));
+    sheet(U('rating'), box);
+    let rows; try { rows = await window.NET.get('rating'); } catch (e) { box.append(h('p', { class: 'err' }, U('offline'))); return; }
+    if (!rows.length) return box.append(h('p', {}, U('norating')));
+    const medal = (n, pts) => (pts > 0 && ['🥇', '🥈', '🥉'][n - 1]) || String(n);
+    const badge = id => h('i', { class: 'cb', title: T(D.CHAPTERS[D.CH_LIST[id] ? D.CH_LIST[id].n : 0][0]) }, String((D.CH_LIST[id] ? D.CH_LIST[id].n : 0) + 1));
+    const top = rows.filter(p => p.points > 0).slice(0, 3);
+    box.append(h('div', { class: 'podium' }, [top[1], top[0], top[2]].filter(Boolean).map(p => h('div', { class: 'pod p' + p.place + (p.name === window.NET.name ? ' me' : '') }, h('span', { class: 'medal' }, medal(p.place, p.points)), h('b', {}, p.name), h('strong', {}, String(p.points)), h('small', {}, U('points'))))),
+      h('ol', { class: 'rlist' }, rows.map(p => h('li', { class: p.name === window.NET.name ? 'me' : '' }, h('span', { class: 'pl' }, medal(p.place, p.points)), h('span', { class: 'nm' }, p.name, p.name === window.NET.name ? h('small', {}, ' · ' + U('you')) : null), h('span', { class: 'cbs' }, p.done.map(badge)), h('span', { class: 'an' }, p.answers + ' ' + U('answers')), h('b', { class: 'pt' }, String(p.points))))));
+    const me = box.querySelector('.rlist .me'); if (me) me.scrollIntoView({ block: 'center' });
   }
   function play(fresh) {
     if (fresh) G.start();
@@ -166,14 +186,58 @@ ${dot(77.45, 43.35, 'm_iss', 'start', 16)}${dot(78.3, 44, 'm_bes', 'start', -4)}
   }
   /* играть можно только под именем; если у имени уже есть прогресс, вернёмся в меню с кнопкой «Продолжить» */
   const named = fn => window.NET.name ? fn() : window.DUO.askName(() => { menu(); if (!G.s) fn(); });
+  /* живая сцена меню: небо со звёздами, луна, горы и памятники эпохи; рисуется один раз на главу */
+  function sceneSVG() {
+    const kh = D.CH.id === 'khanate', rnd = (i, k) => A.hash(i, k);
+    const stars = Array.from({ length: 90 }, (_, i) => `<circle class="tw" cx="${Math.round(rnd(i, 3) * 1600)}" cy="${Math.round(rnd(i, 5) ** 1.6 * 470)}" r="${(.6 + rnd(i, 9) * 1.9).toFixed(1)}" style="animation-delay:${(rnd(i, 11) * 5).toFixed(2)}s"/>`).join('');
+    const sky = kh ? ['#120b20', '#3b2147', '#b85f3a'] : ['#0a1b24', '#1d4652', '#c98a4a'];
+    const moon = kh ? `<g class="moon"><circle cx="1290" cy="170" r="54" fill="#f6e2a8"/><circle cx="1314" cy="156" r="50" fill="${sky[0]}"/></g>` : `<g class="moon"><circle cx="1290" cy="170" r="48" fill="#f3e4bf"/><circle cx="1276" cy="160" r="9" fill="#e2cf9f"/><circle cx="1304" cy="186" r="6" fill="#e2cf9f"/></g>`;
+    const yurt = (x, y, s, c) => `<g transform="translate(${x} ${y}) scale(${s})" fill="${c}"><path d="M-60 0v-34q60-50 120 0v34z"/><rect x="-10" y="-40" width="20" height="40" fill="#f0b94a" opacity=".55"/></g>`;
+    const near = kh
+      ? `<g fill="#1a1020" transform="translate(800 0)"><path d="M330 720v-150h40v-18h150v18h40v150z"/><path d="M370 552a75 70 0 0 1 150 0z"/><rect x="300" y="520" width="26" height="200"/><rect x="564" y="520" width="26" height="200"/><path d="M405 720v-110q40-50 80 0v110z" fill="#3b2147"/><path d="M590 600a90 84 0 0 1 180 0z"/><rect x="590" y="600" width="180" height="120"/><path d="M680 516v-30"/><circle cx="680" cy="484" r="6" fill="#f0b94a"/></g>
+        ${yurt(230, 720, 1.1, '#1a1020')}${yurt(390, 724, .8, '#1a1020')}<g stroke="#1a1020" stroke-width="5"><path d="M110 720V560M530 720V580"/></g><path d="M102 566q8 40 0 70q-8-30 0-70M522 586q8 40 0 70q-8-30 0-70" fill="#1a1020"/>`
+      : `<g fill="#0f1d1c"><path d="M260 720q120-110 240 0z"/><path d="M520 720q70-60 140 0z"/><rect x="1440" y="640" width="14" height="80"/><rect x="1476" y="660" width="12" height="60"/><rect x="1510" y="650" width="13" height="70"/></g>${yurt(1110, 720, 1.1, '#0f1d1c')}${yurt(1270, 724, .8, '#0f1d1c')}`;
+    return `<svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><defs><linearGradient id="msky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${sky[0]}"/><stop offset=".55" stop-color="${sky[1]}"/><stop offset=".82" stop-color="${sky[2]}"/></linearGradient><radialGradient id="mglow"><stop offset="0" stop-color="#ffe7a3" stop-opacity=".55"/><stop offset="1" stop-color="#ffe7a3" stop-opacity="0"/></radialGradient></defs>
+<rect width="1600" height="900" fill="url(#msky)"/><g fill="#fff8e1">${stars}</g><circle cx="1290" cy="170" r="150" fill="url(#mglow)"/>${moon}<path class="shoot" d="M200 90l-90 40" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/>
+<g class="clouds" fill="#ffffff" opacity=".08"><ellipse cx="300" cy="230" rx="160" ry="26"/><ellipse cx="420" cy="214" rx="110" ry="22"/><ellipse cx="1000" cy="300" rx="190" ry="24"/></g>
+<path d="M0 560L140 470 260 520 400 420 520 500 660 410 800 490 960 400 1100 480 1240 420 1400 500 1600 440V900H0z" fill="${kh ? '#4a2a4a' : '#2c4a55'}" opacity=".85"/><path d="M400 420l38 24-20-2zM960 400l40 26-22-4zM660 410l30 20-18-2z" fill="${kh ? '#c9a0b0' : '#dfe9ec'}" opacity=".7"/>
+<path d="M0 640q200-70 420-30t420-10 420 20 340-20V900H0z" fill="${kh ? '#6b3a3a' : '#3a5a48'}"/>${near}
+<path d="M0 720h1600v180H0z" fill="${kh ? '#7a5032' : '#6d5230'}"/><path d="M0 720h1600" stroke="${kh ? '#a8743e' : '#8a6a3c'}" stroke-width="6"/></svg>`;
+  }
+  /* костёр у ног персонажей: кадры из art.js */
+  function fireCanvas() {
+    const frames = A.O.fire(), c = A.mk(30, 34), g = c.getContext('2d'); c.className = 'bust fire'; let f = 0;
+    const tick = () => { if (!c.isConnected) return; g.clearRect(0, 0, 30, 34); g.drawImage(frames[f = (f + 1) % frames.length], 0, 0); setTimeout(tick, 140); };
+    g.drawImage(frames[0], 0, 0); setTimeout(tick, 140); return c;
+  }
+  let menuShown = false; // карточка выезжает только при первом показе
   function menu() {
+    setTimeout(() => { menuShown = true; }, 900);
     window.W.lock(true); const m = $('#menu'); m.hidden = false; document.body.classList.add('inmenu');
     const ng = btn(U('newgame'), () => { if (G.s && !ng.dataset.sure) { ng.dataset.sure = 1; ng.textContent = U('overwrite'); return; } named(() => play(true)); }, G.s ? '' : 'main');
-    m.replaceChildren(h('div', { class: 'title' }, h('h1', {}, 'TARIKH', h('span', {}, 'TIME TRAVEL')), h('p', {}, U('tagline')),
-      h('nav', {}, G.s ? btn(U('cont'), () => play(false), 'main') : null, ng, btn(U('duo'), () => named(window.DUO.open)), btn(U('chapters'), chapters), btn(U('settings'), settings), btn(U('sources'), () => sheet(U('sources'), sourcesView()))),
-      window.NET.name ? btn(U('player') + ': ' + window.NET.name, () => window.DUO.askName(menu), 'who') : null,
-      h('div', { class: 'seg lang' }, ['Русский', 'Қазақша'].map((l, i) => h('button', { type: 'button', 'aria-pressed': String(G.pref.lang === i), onclick: () => { G.pref.lang = i; G.savePref(); document.documentElement.lang = ['ru', 'kk'][i]; menu(); } }, l)))),
-      h('div', { class: 'cast', 'aria-hidden': 'true' }, D.CH.cast.map(bust)));
+    /* карточка: какая глава, одна главная кнопка, остальные ровной сеткой, внизу игрок и язык */
+    const [ct, cd] = D.CHAPTERS[D.CH.n];
+    const nextBtn = pct => btn(['⏳ ' + U('tonext'), h('small', {}, U('best') + ': ' + pct + '%')], () => D.switchChapter('khanate'), 'main big next');
+    const next = D.CH.id === 'saka' && G.s && G.s.result && G.s.result.pct >= D.NEED ? nextBtn(G.s.result.pct) : null;
+    const cont = G.s ? btn([U('cont'), h('small', {}, T(D.UI.stages[G.s.stage]))], () => play(false), (next ? '' : 'main ') + 'big') : null;
+    if (!G.s) ng.classList.add('big');
+    const ico = (i, k, fn) => btn([h('span', { class: 'ico', 'aria-hidden': 'true' }, i), U(k)], fn);
+    const cast = D.CH.cast.map(bust); cast.splice(2, 0, fireCanvas());
+    const goNav = h('nav', { class: 'go' }, next, cont, ng);
+    /* глава 1 пройдена на 80% на любом устройстве: сервер знает лучший процент */
+    if (D.CH.id === 'saka' && !next && window.NET.name) window.NET.get('chapters?player=' + encodeURIComponent(window.NET.name)).then(r => {
+      const [c1, c2] = r.chapters; if (!c2 || !c2.open || !goNav.isConnected || goNav.querySelector('.next')) return;
+      if (cont) cont.classList.remove('main'); goNav.prepend(nextBtn(c1.best));
+    }, () => {});
+    if (!m.querySelector('.scene') || m.dataset.ch !== D.CH.id) { m.dataset.ch = D.CH.id; m.innerHTML = '<div class="scene">' + sceneSVG() + '</div>'; }
+    [...m.children].forEach(n => { if (!n.classList.contains('scene')) n.remove(); });
+    m.append(h('div', { class: 'title' + (menuShown ? '' : ' enter') }, h('div', { class: 'ring', 'aria-hidden': 'true' }), h('h1', {}, 'TARIKH', h('span', {}, 'TIME TRAVEL')),
+      h('button', { type: 'button', class: 'chap', onclick: () => { SND.click(); chapters(); } }, h('b', {}, T(ct)), h('span', {}, T(cd))), h('p', {}, U('tagline')),
+      goNav,
+      h('nav', { class: 'more' }, ico('👥', 'duo', () => named(window.DUO.open)), ico('📜', 'chapters', chapters), ico('🏆', 'rating', rating), ico('📚', 'sources', () => sheet(U('sources'), sourcesView())), ico('⚙️', 'settings', settings)),
+      h('div', { class: 'foot' }, window.NET.name ? btn([h('small', {}, U('player')), window.NET.name], () => window.DUO.askName(menu), 'who') : h('span'),
+        h('div', { class: 'seg lang' }, ['RU', 'KZ'].map((l, i) => h('button', { type: 'button', 'aria-pressed': String(G.pref.lang === i), 'aria-label': ['Русский', 'Қазақша'][i], onclick: () => { G.pref.lang = i; G.savePref(); document.documentElement.lang = ['ru', 'kk'][i]; menu(); } }, l))))),
+      h('div', { class: 'cast', 'aria-hidden': 'true' }, cast));
   }
 
   /* ---------- экран игры ---------- */
@@ -215,7 +279,7 @@ ${dot(77.45, 43.35, 'm_iss', 'start', 16)}${dot(78.3, 44, 'm_bes', 'start', -4)}
     }, 33);
   }
 
-  window.UI = { h, btn, pic, bust, open, close, toast, dialog, find, archive: to => { archive(to); }, archiveThen(to, back) { archiveBack = back; archive(to); }, settings, menu, prompt, minimap, entered, hud, tunnel, $, srcLine, sheet, play };
+  window.UI = { rating, chapters, h, btn, pic, bust, open, close, toast, dialog, find, archive: to => { archive(to); }, archiveThen(to, back) { archiveBack = back; archive(to); }, settings, menu, prompt, minimap, entered, hud, tunnel, $, srcLine, sheet, play };
 
   /* ---------- запуск ---------- */
   function joystick() {
@@ -232,7 +296,10 @@ ${dot(77.45, 43.35, 'm_iss', 'start', 16)}${dot(78.3, 44, 'm_bes', 'start', -4)}
     const auto = D.autoplay(); // глава сменилась в меню «Главы»: сразу в игру
     window.W.boot(); joystick(); $('#b-arch').onclick = () => { if (!window.W.input.locked) archive(); }; $('#b-set').onclick = () => { if (!window.W.input.locked) settings(); };
     $('#quest').onclick = () => { if (!window.W.input.locked) archive('quests'); }; menu();
-    if (window.NET.name) G.login().then(() => { if (auto) play(!G.s); else if (!$('#menu').hidden && $('#modal').hidden) menu(); });
-    else if (auto) named(() => play(!G.s));
+    if (D.wasLocked()) toast(D.UI.locked2, 6500);
+    /* в закрытую главу не пускаем: сервер считает лучший процент главы 1 (chapters.go) */
+    const gate = () => D.CH.id === 'saka' ? Promise.resolve() : window.NET.get('chapters?player=' + encodeURIComponent(window.NET.name)).then(r => { if (!r.chapters.find(c => c.id === D.CH.id).open) { D.lockedBack(); throw new Error('locked'); } }, () => {});
+    if (window.NET.name) G.login().then(gate).then(() => { if (auto) play(!G.s); else if (!$('#menu').hidden && $('#modal').hidden) menu(); }, () => {});
+    else if (auto || D.CH.id !== 'saka') { if (D.CH.id !== 'saka') D.lockedBack(); else named(() => play(!G.s)); }
   });
 })();
