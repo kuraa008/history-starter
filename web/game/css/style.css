@@ -113,3 +113,6 @@ a{color:var(--madder)}
 .mcard{padding:.5rem;font-size:.92rem}.mcard img{width:48px;height:48px}.mark{width:88px;height:88px}.mark b{font-size:3rem}}
 @media (max-height:480px){#modal{padding:0}#modal>.dialog{grid-template-columns:30% 1fr;grid-template-rows:1fr;height:100%}.say{min-height:3em}.title{padding:10px 0}.title h1{font-size:3rem}.title p{margin:.5rem 0}.cast{display:none}#mini{width:110px}}
 @media (prefers-reduced-motion:reduce){.bust.talk,#toast.in{animation:none}}
+
+/* края кадра чуть темнее */
+#game::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 58%,rgba(14,18,34,.3))}

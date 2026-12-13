@@ -1,4 +1,4 @@
-/* Вся 2D-графика рисуется кодом: персонажи (4 направления × 4 кадра), простое окружение, земля. */
+/* Вся 2D-графика рисуется кодом: персонажи (8 направлений, шаг и бег), тени, окружение, земля. */
 (function () {
   const FW = 24, FH = 36;
   const mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
@@ -25,76 +25,102 @@
     return c;
   };
 
-  /* ---------------- персонажи ---------------- */
-  function charFrame(L, dir, f) {
-    const c = mk(FW, FH), g = c.getContext('2d');
-    const step = f === 1 ? 1 : f === 3 ? -1 : 0, up = step ? -1 : 0;
-    const side = dir === 'side', back = dir === 'up';
+  /* ---------------- персонажи ----------------
+     5 ракурсов: вниз, вверх, вбок, вниз-вбок, вверх-вбок; влево — зеркально.
+     Кадры листа: 0 стоит, 1 моргает, 2 вдох, 3–10 шаг, 11–18 бег (только у героя). */
+  const DIRS = ['down', 'up', 'side', 'downside', 'upside'], STRIDE = 8, WALK0 = 3, RUN0 = 11, ROW = 20;
+  function charFrame(L, dir, pose) {
+    const { th = null, run = false, blink = false } = pose || {};
+    const side = dir === 'side', back = dir === 'up' || dir === 'upside', dia = dir === 'downside' || dir === 'upside', front = !side && !back;
+    const go = th !== null, sw = go ? Math.sin(th) : 0, wide = Math.abs(sw) > .5;
+    const up = go && (run ? wide : !wide) ? -1 : 0;   // при шаге тело поднимается, когда ноги вместе, при беге — в полёте
+    const lean = run && (side || dia) ? 1 : 0;
+    let c = mk(FW, FH), g = c.getContext('2d');
     const r = (x, y, w, h, k) => R(g, x, y + up, w, h, k), b = (x, y, w, h, k) => B(g, x, y + up, w, h, k);
     const gold = L.trim, pants = L.pants, boots = L.boots;
 
-    if (L.cape && !back) b(side ? 6 : 6, 18, side ? 5 : 12, 13, L.cape);
-    /* ноги */
-    const leg = (x, w, lift, k) => { R(g, x, 26, w, 6 - lift, k); R(g, x, 31 - lift, w, 3, boots); };
-    if (side) {
-      if (!step) leg(9, 5, 0, pants);
-      else { leg(step > 0 ? 6 : 13, 4, 1, shade(pants, .75)); R(g, step > 0 ? 8 : 10, 26, 4, 3, pants); leg(step > 0 ? 13 : 6, 4, 0, pants); }
-    } else { leg(8, 3, step > 0 ? 2 : 0, pants); leg(13, 3, step < 0 ? 2 : 0, shade(pants, .88)); }
+    if (L.cape && !back) b(dia ? 5 : 6, 18, side ? 5 : 12, 13, L.cape);
+    if (L.pack && (side || dir === 'downside')) { b(5, 19, 4, 7, '#8a6238'); r(5, 21, 4, 1, '#5a3a22'); }
+    /* ноги: ступня идёт вперёд по воздуху и назад по земле */
+    const leg = (hip, w, a, k) => {
+      const s = go ? Math.sin(a) : 0, reach = side ? (run ? 5 : 4) : dia ? (run ? 4 : 3) : 0;
+      const lift = go ? Math.round(Math.max(0, Math.cos(a)) * (run ? 4 : 2)) + (run && wide ? 1 : 0) : 0;
+      const fx = hip + Math.round(s * reach), fy = 31 - lift + (go && !side ? Math.round(s * (back ? -1 : 1) * .8) : 0);
+      for (let y = 26 + up; y < fy; y++) R(g, Math.round(hip + (fx - hip) * (y - 25) / Math.max(1, fy - 25)), y, w, 1, k);
+      R(g, fx, fy, w + (side && go ? 1 : 0), 3, boots);
+    };
+    const dark = shade(pants, .76);
+    if (side) { if (go) { leg(10, 4, th + Math.PI, dark); leg(10, 4, th, pants); } else leg(9, 5, 0, pants); }
+    else if (dia) { leg(13, 3, th + Math.PI, dark); leg(8, 4, th, pants); }
+    else { leg(8, 3, th, pants); leg(13, 3, th + Math.PI, shade(pants, .88)); }
+    /* дальняя рука качается навстречу ближней */
+    const arm = go ? Math.round(-sw * (run ? 4 : 3) * (dia ? (run ? .4 : .75) : 1)) : 0, sleeve = shade(L.top, .9), deep = shade(L.top, .68);
+    const bent = (x, o, k, w) => { b(x + Math.round(o / 2), 19, w, 4, k); b(x + o, 22, dia ? w : w + 1, 2, k); r(x + o + (dia ? w - 1 : w), 21, 2, 2, L.skin); };
+    const straight = (x, o, k, w) => { for (let i = 0; i < 6; i++) r(x + Math.round(o * i / 5), 19 + i, w, 1, k); r(x + o, 25, w, 2, L.skin); };
+    if (side && go) (run ? bent : straight)(10, -arm, deep, 3);
+    if (dia) (run && go ? bent : straight)(dir === 'upside' ? 5 : 16, -arm, deep, 2);
     /* туловище */
-    const bx = side ? 8 : 7, bw = side ? 8 : 10;
+    const bx = side ? 8 : 7, bw = side ? 8 : 10, mid = dia ? 13 : 11;
     b(bx, 18, bw, 9, L.top);
+    if (dia) r(back ? bx : bx + bw - 1, 18, 1, 9, shade(L.top, .78));
     if (L.coat) { b(bx - (side ? 0 : 1), 25, bw + (side ? 0 : 2), 6, L.top); r(bx - (side ? 0 : 1), 30, bw + (side ? 0 : 2), 1, gold); }
-    if (!side && !back) { r(11, 18, 2, L.coat ? 12 : 9, gold); r(10, 18, 4, 2, L.under || L.top); }
-    r(bx, 24, bw, 1, shade(L.boots, 1.15)); if (!back && !side) r(11, 24, 2, 1, gold);
-    if (L.apron && !back) b(side ? 12 : 8, 20, side ? 4 : 8, 10, L.apron);
-    if (L.cape && back) b(6, 18, 12, 14, L.cape);
-    if (L.pack && back) { b(8, 18, 8, 8, '#8a6238'); r(8, 21, 8, 1, '#5a3a22'); }
+    if (front) { r(mid, 18, 2, L.coat ? 12 : 9, gold); r(mid - 1, 18, 4, 2, L.under || L.top); }
+    r(bx, 24, bw, 1, shade(L.boots, 1.15)); if (front) r(mid, 24, 2, 1, gold);
+    if (L.apron && !back) b(side ? 12 : dia ? 10 : 8, 20, side ? 4 : dia ? 7 : 8, 10, L.apron);
+    if (L.cape && back) b(6, 18, dia ? 11 : 12, 14, L.cape);
+    if (L.pack && back) { const x = dia ? 6 : 8; b(x, 18, 8, 8, '#8a6238'); r(x, 21, 8, 1, '#5a3a22'); }
     if (L.hat === 'pointedGold' && !back) for (let y = 19; y < 24; y += 2) for (let x = bx + (y % 4 ? 1 : 2); x < bx + bw - 1; x += 3) r(x, y, 1, 1, gold);
-    /* руки */
-    if (side) { const s = step * 3; b(10 + s, 19, 3, 6, shade(L.top, .9)); r(10 + s, 25, 3, 2, L.skin); if (L.gadget) r(10 + s, 23, 3, 1, '#62e6d2'); }
-    else {
-      b(5, 19 + (step > 0 ? 1 : 0), 2, 6, shade(L.top, .93)); b(17, 19 + (step < 0 ? 1 : 0), 2, 6, shade(L.top, .82));
-      r(5, 25 + (step > 0 ? 1 : 0), 2, 1, L.skin); r(17, 25 + (step < 0 ? 1 : 0), 2, 1, L.skin);
-      if (L.gadget) r(17, 23, 2, 1, '#62e6d2');
+    /* ближние руки */
+    if (side || dia) {
+      const x = side ? 10 : back ? 15 : 6; (run && go ? bent : straight)(x, arm, sleeve, 3);
+      if (L.gadget) r(x + arm, run && go ? 22 : 23, 3, 1, '#62e6d2');
+    } else {
+      const k = run ? 2 : 1, p = sw > .5 ? k : 0, q = sw < -.5 ? k : 0, len = run && go ? 4 : 6;
+      b(5, 19 + p, 2, len, shade(L.top, .93)); b(17, 19 + q, 2, len, shade(L.top, .82));
+      r(5, 19 + len + p, 2, run && go ? 2 : 1, L.skin); r(17, 19 + len + q, 2, run && go ? 2 : 1, L.skin);
+      if (L.gadget) r(17, 17 + len + q, 2, 1, '#62e6d2');
     }
     /* голова */
-    const hx = side ? 8 : 7, hw = side ? 9 : 10, hair = L.hair;
-    if (back) { b(hx, 8, hw, 10, hair); r(9, 17, 6, 1, L.skin); }
+    const hx = side ? 8 : 7, hw = side ? 9 : 10, hair = L.hair, brow = shade(hair, .8), eye = blink ? shade(L.skin, .7) : '#22140f', ey = blink ? 13 : 12, eh = blink ? 1 : 2;
+    if (back) { b(hx, 8, hw, 10, hair); r(9, 17, 6, 1, L.skin); if (dia) { r(15, 12, 2, 5, L.skin); r(14, 16, 2, 2, shade(L.skin, .86)); } }
     else {
       b(hx, 8, hw, 10, L.skin);
-      if (side) { r(8, 8, 4, 8, hair); r(8, 8, 9, 2, hair); r(17, 13, 1, 2, L.skin); r(14, 12, 1, 2, '#22140f'); r(13, 11, 3, 1, shade(hair, .8)); r(15, 16, 2, 1, shade(L.skin, .6)); }
-      else { r(7, 8, 10, 2, hair); r(7, 8, 1, 7, hair); r(16, 8, 1, 7, hair); r(9, 12, 1, 2, '#22140f'); r(14, 12, 1, 2, '#22140f'); r(8, 11, 3, 1, shade(hair, .8)); r(13, 11, 3, 1, shade(hair, .8)); r(11, 14, 2, 1, shade(L.skin, .82)); r(10, 16, 4, 1, shade(L.skin, .62)); if (L.fem) { r(8, 14, 1, 1, '#d98a75'); r(15, 14, 1, 1, '#d98a75'); } }
+      if (side) { r(8, 8, 4, 8, hair); r(8, 8, 9, 2, hair); r(17, 13, 1, 2, L.skin); r(14, ey, 1, eh, eye); r(13, 11, 3, 1, brow); r(15, 16, 2, 1, shade(L.skin, .6)); }
+      else if (dia) { r(7, 8, 10, 2, hair); r(7, 8, 3, 8, hair); r(16, 8, 1, 3, hair); r(11, ey, 1, eh, eye); r(15, ey, 1, eh, eye); r(10, 11, 3, 1, brow); r(14, 11, 2, 1, brow); r(14, 14, 1, 1, shade(L.skin, .82)); r(12, 16, 4, 1, shade(L.skin, .62)); if (L.fem) r(10, 14, 1, 1, '#d98a75'); }
+      else { r(7, 8, 10, 2, hair); r(7, 8, 1, 7, hair); r(16, 8, 1, 7, hair); r(9, ey, 1, eh, eye); r(14, ey, 1, eh, eye); r(8, 11, 3, 1, brow); r(13, 11, 3, 1, brow); r(11, 14, 2, 1, shade(L.skin, .82)); r(10, 16, 4, 1, shade(L.skin, .62)); if (L.fem) { r(8, 14, 1, 1, '#d98a75'); r(15, 14, 1, 1, '#d98a75'); } }
     }
-    if (L.glasses && !back) { if (side) { r(13, 12, 3, 2, '#bfeee6'); r(10, 12, 3, 1, '#333'); } else { r(8, 12, 3, 2, '#bfeee6'); r(13, 12, 3, 2, '#bfeee6'); r(11, 12, 2, 1, '#333'); } }
+    if (L.glasses && !back) { if (side) { r(13, 12, 3, 2, '#bfeee6'); r(10, 12, 3, 1, '#333'); } else if (dia) { r(10, 12, 3, 2, '#bfeee6'); r(14, 12, 2, 2, '#bfeee6'); r(13, 12, 1, 1, '#333'); } else { r(8, 12, 3, 2, '#bfeee6'); r(13, 12, 3, 2, '#bfeee6'); r(11, 12, 2, 1, '#333'); } }
     /* бороды */
     const bd = L.beard;
     if (bd && !back) {
-      const x = side ? 12 : 8, w = side ? 5 : 8;
-      if (bd === 'mustache') r(side ? 14 : 10, 15, side ? 3 : 4, 1, hair);
-      else if (bd === 'goatee') r(side ? 14 : 10, 17, side ? 3 : 4, 3, hair);
-      else { r(x, 16, w, 2, hair); r(side ? 14 : 10, 15, side ? 3 : 4, 1, hair); if (bd !== 'short') r(x + 1, 18, w - 2, 2, hair); if (bd === 'long') r(side ? 13 : 10, 20, side ? 3 : 4, 3, hair); }
+      const x = side ? 12 : dia ? 10 : 8, w = side ? 5 : dia ? 7 : 8, mx = side ? 14 : dia ? 12 : 10, mw = side ? 3 : 4;
+      if (bd === 'mustache') r(mx, 15, mw, 1, hair);
+      else if (bd === 'goatee') r(mx, 17, mw, 3, hair);
+      else { r(x, 16, w, 2, hair); r(mx, 15, mw, 1, hair); if (bd !== 'short') r(x + 1, 18, w - 2, 2, hair); if (bd === 'long') r(side ? 13 : mx, 20, mw, 3, hair); }
     }
     /* причёски */
-    if (L.hairstyle === 'bun') { r(10, 5, 4, 3, hair); }
-    if (L.hairstyle === 'bob') { if (side) r(7, 8, 4, 9, hair); else { r(6, 9, 2, 8, hair); r(16, 9, 2, 8, hair); } }
-    if (L.hairstyle === 'braids') { if (side) r(8, 16, 2, 9, hair); else { r(6, 15, 2, 9, hair); r(16, 15, 2, 9, hair); } }
-    if (L.hairstyle === 'tail') { if (side) r(5, 11, 3, 8, hair); else if (back) r(10, 16, 4, 7, hair); }
+    if (L.hairstyle === 'bun') r(10, 5, 4, 3, hair);
+    if (L.hairstyle === 'bob') { if (side) r(7, 8, 4, 9, hair); else { r(6, 9, dia && !back ? 4 : 2, 8, hair); if (!dia) r(16, 9, 2, 8, hair); } }
+    if (L.hairstyle === 'braids') { if (side) r(8, 16, 2, 9, hair); else { r(6, 15, 2, 9, hair); if (!dia || back) r(dia ? 12 : 16, 15, 2, 9, hair); } }
+    if (L.hairstyle === 'tail') { if (side || dir === 'downside') r(5, 11, 3, 8, hair); else if (back) r(dia ? 8 : 10, 16, 4, 7, hair); }
     /* шапки */
     const k = L.hatc;
     if (L.hat === 'pointed' || L.hat === 'pointedGold') {
       r(6, 8, 12, 2, shade(k, .8)); r(7, 6, 10, 2, k); r(8, 4, 8, 2, k); r(9, 2, 6, 2, k); r(10, 0, 4, 3, k); r(side ? 8 : 12, 0, 2, 1, shade(k, .8));
-      if (back) r(6, 10, 12, 7, k); else if (side) r(7, 10, 3, 8, k); else { r(6, 10, 2, 7, k); r(16, 10, 2, 7, k); }
+      if (back) r(6, 10, dia ? 9 : 12, 7, k); else if (side) r(7, 10, 3, 8, k); else if (dia) r(6, 10, 3, 7, k); else { r(6, 10, 2, 7, k); r(16, 10, 2, 7, k); }
       r(6, 8, 12, 1, gold);
-      if (L.hat === 'pointedGold') { r(9, 1, 1, 6, gold); r(14, 1, 1, 6, gold); r(11, 5, 2, 2, gold); }
+      if (L.hat === 'pointedGold') { r(9, 1, 1, 6, gold); r(14, 1, 1, 6, gold); r(dia ? 12 : 11, 5, 2, 2, gold); }
     } else if (L.hat === 'felt') { r(5, 8, 14, 2, k); r(7, 5, 10, 3, k); r(9, 2, 6, 3, k); r(5, 9, 14, 1, gold); }
     else if (L.hat === 'band') r(7, 9, hw, 1, k);
     else if (L.hat === 'sun') { r(3, 9, 18, 2, k); r(7, 5, 10, 4, k); r(7, 8, 10, 1, gold); }
     else if (L.hat === 'cap') { r(7, 6, 10, 4, k); r(8, 5, 8, 1, k); r(7, 9, 10, 1, shade(k, .7)); }
     else if (L.hat === 'fur') { r(6, 6, 12, 4, k); r(7, 4, 10, 2, shade(k, 1.2)); for (let x = 6; x < 18; x += 2) r(x, 9, 1, 1, shade(k, 1.35)); }
     else if (L.hat === 'tall') { r(7, 1, 10, 9, k); r(7, 8, 10, 2, gold); r(7, 4, 10, 1, shade(k, .75)); }
+    /* на бегу корпус наклонён вперёд */
+    if (lean) { const t = mk(FW, FH), q = t.getContext('2d'); q.drawImage(c, 0, 22, FW, 14, 0, 22, FW, 14); q.drawImage(c, 0, 0, FW, 22, 1, 0, FW, 22); c = t; g = q; }
     outline(c);
     /* предмет в руке поверх контура */
-    const ix = back ? 3 : 20, it = L.item;
+    const ix = dir === 'up' ? 3 : 20, it = L.item;
     if (it === 'spear') { r(ix, 3, 1, 31, '#8a6238'); r(ix - 1, 1, 3, 3, '#d7dde0'); r(ix, 0, 1, 1, '#fff'); }
     if (it === 'staff') { r(ix, 8, 1, 26, '#6d4a2b'); r(ix - 1, 7, 3, 2, '#8a6238'); }
     if (it === 'hammer' && !back) { r(19, 19, 1, 8, '#6d4a2b'); r(17, 17, 5, 3, '#8b969c'); }
@@ -103,13 +129,50 @@
     if (it === 'brush' && !back) { r(19, 22, 1, 5, '#c9a24c'); r(19, 20, 1, 2, '#f0ead8'); }
     return c;
   }
-  /* лист: 3 строки (вниз, вверх, вбок) × 4 кадра */
-  function charSheet(L) {
-    const c = mk(FW * 4, FH * 3), g = c.getContext('2d');
-    ['down', 'up', 'side'].forEach((d, j) => { for (let f = 0; f < 4; f++) g.drawImage(charFrame(L, d, f), f * FW, j * FH); });
+  /* лист: 5 строк (ракурсы) × кадры */
+  function charSheet(L, runs) {
+    const n = runs ? RUN0 + STRIDE : RUN0, c = mk(FW * n, FH * 5), g = c.getContext('2d');
+    DIRS.forEach((d, j) => {
+      const put = (f, i) => g.drawImage(f, i * FW, j * FH), stand = charFrame(L, d);
+      put(stand, 0); put(charFrame(L, d, { blink: true }), 1);
+      g.drawImage(stand, 0, 24, FW, 12, 2 * FW, j * FH + 24, FW, 12); g.drawImage(stand, 0, 0, FW, 24, 2 * FW, j * FH + 1, FW, 24);
+      for (let f = 0; f < STRIDE; f++) { const th = (f + .5) / STRIDE * Math.PI * 2; put(charFrame(L, d, { th }), WALK0 + f); if (runs) put(charFrame(L, d, { th, run: true }), RUN0 + f); }
+    });
     return c;
   }
   const HERO = { skin: '#e8b88e', hair: '#3b2416', top: '#2f6f78', trim: '#f0b94a', under: '#efe3c8', pants: '#39424f', boots: '#232a33', gadget: true, pack: true };
+
+  /* ---------------- тени ----------------
+     Силуэт ложится на землю в сторону от солнца; соседние тени сливаются и не темнеют дважды. */
+  const FOOT = 34;
+  const pixels = c => c.getContext('2d').getImageData(0, 0, c.width, c.height);
+  function shadowMask(w, h) {
+    const m = new Uint8Array(w * h), put = (x, y, v) => { if (x >= 0 && y >= 0 && x < w && y < h) { const i = y * w + x, k = Math.min(255, v * 255); if (k > m[i]) m[i] = k; } };
+    return {
+      cast(im, sx, sy, sw, rows, x, foot, flip, sun) {
+        for (let j = 0, len = Math.floor(rows * sun.dy); j <= len; j++) {
+          const high = j / sun.dy, row = rows - 1 - Math.floor(high), last = Math.max(0, row - Math.floor(1 / sun.dy)); if (row < 0) break;
+          const shift = Math.floor(high * sun.dx), v = 1 - .5 * high / rows;
+          for (let i = 0; i < sw; i++) for (let r = row; r >= last; r--) if (im.data[((sy + r) * im.width + sx + (flip ? sw - 1 - i : i)) * 4 + 3] > 60) { put(x + i + shift, foot + j, v); break; }
+        }
+      },
+      contact(cx, cy, rx, ry, k) { for (let y = -Math.floor(ry); y <= ry; y++) for (let x = -Math.floor(rx); x <= rx; x++) { const d = (x / rx) ** 2 + (y / ry) ** 2; if (d < 1) put(Math.round(cx + x), Math.round(cy + y), k * (1 - d * .45)); } },
+      bake(strength) {
+        const c = mk(w, h), g = c.getContext('2d'), im = g.createImageData(w, h), d = im.data, at = (x, y) => x < 0 || y < 0 || x >= w || y >= h ? 0 : m[y * w + x];
+        for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+          const s = at(x, y) * 4 + (at(x - 1, y) + at(x + 1, y) + at(x, y - 1) + at(x, y + 1)) * 2 + at(x - 1, y - 1) + at(x + 1, y - 1) + at(x - 1, y + 1) + at(x + 1, y + 1);
+          if (s) { const i = (y * w + x) * 4; d[i] = 14; d[i + 1] = 16; d[i + 2] = 40; d[i + 3] = s / 16 * strength; }
+        }
+        g.putImageData(im, 0, 0); return c;
+      }
+    };
+  }
+  /* тени всех кадров персонажа: строки 0–4 — вправо, 5–9 — влево */
+  function shadowSheet(sheet, sun) {
+    const n = sheet.width / FW, w = FW + Math.ceil(FOOT * sun.dx) + 6, h = Math.ceil(FOOT * sun.dy) + 9, im = pixels(sheet), m = shadowMask(w * n, h * 10);
+    for (let j = 0; j < 10; j++) for (let f = 0; f < n; f++) { m.cast(im, f * FW, (j % 5) * FH, FW, FOOT, f * w + 3, j * h + 4, j > 4, sun); m.contact(f * w + 15, j * h + 4, 8, 3, 1); }
+    return { canvas: m.bake(sun.k), w, h, n };
+  }
 
   /* ---------------- простое окружение ---------------- */
   const O = {};
@@ -211,5 +274,5 @@
     });
   }
 
-  window.ART = { FW, FH, mk, O, HERO, charSheet, charFrame, steppe, room, segDist, hash };
+  window.ART = { FW, FH, FOOT, DIRS, STRIDE, WALK0, RUN0, ROW, mk, O, HERO, charSheet, charFrame, shadowMask, shadowSheet, pixels, steppe, room, segDist, hash };
 })();

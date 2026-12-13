@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Бараны и трава: шейдеры</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#62743a;font:600 15px/1.3 "Segoe UI",sans-serif;color:#f3ead4}
+canvas{display:block;image-rendering:pixelated;touch-action:none}
+form{position:fixed;left:12px;bottom:12px;display:flex;flex-wrap:wrap;gap:8px 20px;padding:10px 14px;background:rgba(22,39,46,.88)}
+label{display:flex;align-items:center;gap:10px}
+input{accent-color:#e0a93f;width:120px}
+#error{position:fixed;inset:0;margin:auto;height:3em;text-align:center}
+</style>
+</head>
+<body>
+<canvas></canvas>
+<form>
+  <label>Ветер <input id="wind" type="range" min="0" max="2.5" step="0.05" value="1"></label>
+  <label>Бараны <input id="count" type="range" min="0" max="23" step="1" value="9"></label>
+</form>
+<p id="error" hidden>Этот браузер не поддерживает WebGL 2. Открой страницу в свежем Chrome, Edge или Firefox.</p>
+<script src="shaders.js"></script>
+<script src="scene.js"></script>
+</body>
+</html>
