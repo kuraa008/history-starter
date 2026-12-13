@@ -92,6 +92,22 @@
     else if (L.hat === 'cap') { r(7, 6, 10, 4, k); r(8, 5, 8, 1, k); r(7, 9, 10, 1, shade(k, .7)); }
     else if (L.hat === 'fur') { r(6, 6, 12, 4, k); r(7, 4, 10, 2, shade(k, 1.2)); for (let x = 6; x < 18; x += 2) r(x, 9, 1, 1, shade(k, 1.35)); }
     else if (L.hat === 'tall') { r(7, 1, 10, 9, k); r(7, 8, 10, 2, gold); r(7, 4, 10, 1, shade(k, .75)); }
+    /* головные уборы Казахского ханства */
+    else if (L.hat === 'helmet') { /* дулыға: остроконечный шлем с бармицей */
+      r(7, 5, 10, 5, k); r(8, 3, 8, 2, k); r(10, 1, 4, 2, k); r(11, 0, 2, 1, gold); r(7, 9, 10, 1, gold); r(9, 4, 1, 5, shade(k, 1.25));
+      const m = shade(k, .78); if (back) r(6, 10, 12, 8, m); else if (side) r(7, 10, 3, 8, m); else { r(6, 10, 2, 8, m); r(16, 10, 2, 8, m); r(8, 17, 8, 2, m); }
+    }
+    else if (L.hat === 'borik') { /* бөрік: высокий верх, меховая опушка; у знати перо филина — үкі */
+      r(8, 2, 8, 5, k); r(9, 1, 6, 1, k); r(8, 4, 8, 1, gold); r(6, 7, 12, 3, '#6b4a30'); for (let x = 6; x < 18; x += 2) r(x, 7, 1, 1, '#8a6a48');
+      if (L.uki) { r(14, 0, 1, 3, '#f4efe2'); r(15, 0, 1, 1, '#2a1712'); }
+    }
+    else if (L.hat === 'takiya') { r(7, 6, 10, 3, k); r(8, 5, 8, 1, k); for (let x = 8; x < 16; x += 2) r(x, 7, 1, 1, gold); }
+    else if (L.hat === 'turban') { r(6, 5, 12, 5, k); r(7, 3, 10, 2, k); r(6, 7, 12, 1, shade(k, .85)); r(8, 4, 8, 1, shade(k, .9)); }
+    else if (L.hat === 'kimeshek') { /* кимешек: белое покрывало замужней женщины */
+      const w = '#f4efe2', w2 = '#ddd5c2';
+      r(6, 4, 12, 6, w); r(7, 3, 10, 1, w); r(6, 6, 12, 1, gold);
+      if (back) r(6, 10, 12, 10, w2); else if (side) { r(7, 10, 3, 9, w2); r(14, 17, 3, 2, w); } else { r(6, 10, 2, 9, w2); r(16, 10, 2, 9, w2); r(8, 17, 8, 3, w); r(10, 19, 4, 2, w); }
+    }
     outline(c);
     /* предмет в руке поверх контура */
     const ix = back ? 3 : 20, it = L.item;
@@ -101,6 +117,8 @@
     if (it === 'sword' && !side) { r(back ? 16 : 7, 24, 1, 8, '#c9a24c'); r(back ? 15 : 6, 23, 3, 1, gold); }
     if (it === 'bag') { r(side ? 7 : 15, 23, 5, 5, '#a8793f'); r(side ? 7 : 15, 23, 5, 1, '#6d4a2b'); }
     if (it === 'brush' && !back) { r(19, 22, 1, 5, '#c9a24c'); r(19, 20, 1, 2, '#f0ead8'); }
+    if (it === 'dombra' && !back) { r(20, 10, 1, 13, '#6d4a2b'); r(19, 9, 3, 2, '#4b2e1e'); r(18, 22, 5, 4, '#b07a3f'); r(19, 26, 3, 2, '#b07a3f'); r(20, 23, 1, 1, '#3a2215'); }
+    if (it === 'shield' && !back) { const x0 = side ? 13 : 1; r(x0 + 1, 19, 6, 9, '#8a6238'); r(x0, 21, 8, 5, '#8a6238'); r(x0 + 3, 22, 2, 3, gold); }
     return c;
   }
   /* лист: 3 строки (вниз, вверх, вбок) × 4 кадра */
@@ -186,7 +204,7 @@
   function paint(w, h, fn) { const c = mk(w, h), g = c.getContext('2d'), im = g.createImageData(w, h), d = im.data; let i = 0; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const k = fn(x, y); d[i++] = k[0]; d[i++] = k[1]; d[i++] = k[2]; d[i++] = 255; } g.putImageData(im, 0, 0); return c; }
 
   function steppe(M) {
-    const grass = pal(['#8c8446', '#a39a52', '#b8ab5c', '#cbbb6c']), green = pal(['#6d8040', '#84954a', '#9aa855']), dirt = pal(['#a98353', '#c09a66', '#d2ae79']), sand = pal(['#cdb47c', '#dfc992']), water = pal(['#2c6c80', '#3b8496', '#57a3ad']), far = pal(['#5c6f80', '#778a98', '#93a4ac']), near = pal(['#4d5348', '#6b6d58', '#8c8a6c']), snow = pal(['#c4d2da', '#eef4f5']), sky = pal(['#9cc3cf', '#e4dcc0']);
+    const grass = pal(M.dry ? ['#a38d55', '#b9a262', '#cbb371', '#dac384'] : ['#8c8446', '#a39a52', '#b8ab5c', '#cbbb6c']), green = pal(['#6d8040', '#84954a', '#9aa855']), dirt = pal(['#a98353', '#c09a66', '#d2ae79']), sand = pal(['#cdb47c', '#dfc992']), water = pal(['#2c6c80', '#3b8496', '#57a3ad']), far = pal(['#5c6f80', '#778a98', '#93a4ac']), near = pal(['#4d5348', '#6b6d58', '#8c8a6c']), snow = pal(['#c4d2da', '#eef4f5']), sky = pal(['#9cc3cf', '#e4dcc0']);
     const r1 = x => 70 + noise(x * .011, 3) * -58 + noise(x * .05, 9) * 22, r2 = x => 128 - noise(x * .014, 21) * 52 + noise(x * .07, 5) * 14;
     const bridge = M.bridge;
     return paint(M.w, M.h, (x, y) => {
@@ -203,6 +221,8 @@
       if (rd < 32) return ramp(sand, n, x, y);
       let pd = 1e9; for (const p of M.paths) pd = Math.min(pd, segDist(x, y, p)); pd += n * 9;
       if (pd < 15) return ramp(dirt, .25 + n * .7, x, y);
+      /* мощённая жжёным кирпичом площадь у городских ворот */
+      for (const [x0, y0, x1, y1] of M.plazas || []) if (x > x0 && x < x1 && y > y0 && y < y1) { const row = Math.floor((y - y0) / 6), sx = (x + (row % 2) * 6) % 12; return sx === 0 || (y - y0) % 6 === 0 ? [140, 96, 64] : ramp(pal(['#b98a5e', '#c99a6c', '#d6aa7c']), .3 + n * .6, x, y); }
       for (const [cx, cy, r] of M.yards) if (Math.hypot(x - cx, (y - cy) * 1.4) + n * 26 < r) return ramp(dirt, .35 + n * .6, x, y);
       const s = hash(x, y); if (s > .994) return [226, 214, 150]; if (s < .004) return [196, 96, 72];
       return rd < 90 ? ramp(green, n * 1.1 + (90 - rd) * -.002, x, y) : ramp(grass, n * 1.15 - .05, x, y);
@@ -221,5 +241,5 @@
     });
   }
 
-  window.ART = { FW, FH, mk, O, HERO, charSheet, charFrame, steppe, room, segDist, hash };
+  window.ART = { FW, FH, mk, O, HERO, charSheet, charFrame, steppe, room, segDist, hash, R, B, plot, outline, ramp, shade, EXTRA: [] };
 })();

@@ -4,8 +4,8 @@
   const load = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
   const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* приватный режим: играем без сохранения */ } };
 
-  /* у каждого имени своё сохранение, а у комнаты отдельное: там общий ход игры */
-  const key = () => 'tarikh-save-2:' + NET.name + (NET.room ? ':' + NET.room : '');
+  /* у каждого имени своё сохранение, у каждой главы и комнаты тоже; глава 1 хранится под прежним ключом */
+  const key = () => 'tarikh-save-2:' + (NET.EPOCH === 'saka' ? '' : NET.EPOCH + ':') + NET.name + (NET.room ? ':' + NET.room : '');
 
   const fresh = () => ({ stage: 'lab', loc: 'lab', pos: null, seen: {}, met: {}, finds: {}, result: null });
   const pref = Object.assign({ lang: 0, sound: true }, load(PREF));
