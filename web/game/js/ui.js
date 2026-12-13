@@ -199,16 +199,20 @@ ${dot(77.45, 43.35, 'm_iss', 'start', 16)}${dot(78.3, 44, 'm_bes', 'start', -4)}
       : `<g fill="#0f1d1c"><path d="M260 720q120-110 240 0z"/><path d="M520 720q70-60 140 0z"/><rect x="1440" y="640" width="14" height="80"/><rect x="1476" y="660" width="12" height="60"/><rect x="1510" y="650" width="13" height="70"/></g>${yurt(1110, 720, 1.1, '#0f1d1c')}${yurt(1270, 724, .8, '#0f1d1c')}`;
     return `<svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><defs><linearGradient id="msky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${sky[0]}"/><stop offset=".55" stop-color="${sky[1]}"/><stop offset=".82" stop-color="${sky[2]}"/></linearGradient><radialGradient id="mglow"><stop offset="0" stop-color="#ffe7a3" stop-opacity=".55"/><stop offset="1" stop-color="#ffe7a3" stop-opacity="0"/></radialGradient></defs>
 <rect width="1600" height="900" fill="url(#msky)"/><g fill="#fff8e1">${stars}</g><circle cx="1290" cy="170" r="150" fill="url(#mglow)"/>${moon}<path class="shoot" d="M200 90l-90 40" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/>
-<g class="clouds" fill="#ffffff" opacity=".08"><ellipse cx="300" cy="230" rx="160" ry="26"/><ellipse cx="420" cy="214" rx="110" ry="22"/><ellipse cx="1000" cy="300" rx="190" ry="24"/></g>
-<path d="M0 560L140 470 260 520 400 420 520 500 660 410 800 490 960 400 1100 480 1240 420 1400 500 1600 440V900H0z" fill="${kh ? '#4a2a4a' : '#2c4a55'}" opacity=".85"/><path d="M400 420l38 24-20-2zM960 400l40 26-22-4zM660 410l30 20-18-2z" fill="${kh ? '#c9a0b0' : '#dfe9ec'}" opacity=".7"/>
-<path d="M0 640q200-70 420-30t420-10 420 20 340-20V900H0z" fill="${kh ? '#6b3a3a' : '#3a5a48'}"/>${near}
+<g class="eagle"><g class="wing"><path d="M0 0q-16-14-38-10q16 4 22 12q-22-2-34 6q22 0 32 2q6 4 18 0q12 4 18-0q10-2 32-2q-12-8-34-6q6-8 22-12q-22-4-38 10z" fill="#0b0a10" opacity=".85"/></g></g>
+<g class="lay" data-d="8"><g class="clouds" fill="#ffffff" opacity=".08"><ellipse cx="300" cy="230" rx="160" ry="26"/><ellipse cx="420" cy="214" rx="110" ry="22"/><ellipse cx="1000" cy="300" rx="190" ry="24"/></g></g>
+<g class="lay" data-d="14"><path d="M-80 560L0 520 140 470 260 520 400 420 520 500 660 410 800 490 960 400 1100 480 1240 420 1400 500 1600 440 1680 470V900H-80z" fill="${kh ? '#4a2a4a' : '#2c4a55'}" opacity=".85"/><path d="M400 420l38 24-20-2zM960 400l40 26-22-4zM660 410l30 20-18-2z" fill="${kh ? '#c9a0b0' : '#dfe9ec'}" opacity=".7"/></g>
+<g class="lay" data-d="24"><path d="M-80 650L0 640q200-70 420-30t420-10 420 20 340-20l80 10V900H-80z" fill="${kh ? '#6b3a3a' : '#3a5a48'}"/>${near}</g>
 <path d="M0 720h1600v180H0z" fill="${kh ? '#7a5032' : '#6d5230'}"/><path d="M0 720h1600" stroke="${kh ? '#a8743e' : '#8a6a3c'}" stroke-width="6"/></svg>`;
   }
   /* костёр у ног персонажей: кадры из art.js */
   function fireCanvas() {
-    const frames = A.O.fire(), c = A.mk(30, 34), g = c.getContext('2d'); c.className = 'bust fire'; let f = 0;
+    const frames = A.O.fire(), c = A.mk(30, 34), g = c.getContext('2d'); c.className = 'firec'; let f = 0;
     const tick = () => { if (!c.isConnected) return; g.clearRect(0, 0, 30, 34); g.drawImage(frames[f = (f + 1) % frames.length], 0, 0); setTimeout(tick, 140); };
-    g.drawImage(frames[0], 0, 0); setTimeout(tick, 140); return c;
+    g.drawImage(frames[0], 0, 0); setTimeout(tick, 140);
+    /* искры поднимаются от костра */
+    const embers = Array.from({ length: 12 }, (_, i) => h('i', { style: `left:${20 + A.hash(i, 4) * 60}%;animation-delay:${(A.hash(i, 8) * 3).toFixed(2)}s;animation-duration:${(2.2 + A.hash(i, 6) * 1.6).toFixed(2)}s;--dx:${Math.round((A.hash(i, 2) - .5) * 60)}px` }));
+    return h('span', { class: 'firebox' }, c, h('span', { class: 'embers' }, embers));
   }
   let menuShown = false; // карточка выезжает только при первом показе
   function menu() {
@@ -222,7 +226,20 @@ ${dot(77.45, 43.35, 'm_iss', 'start', 16)}${dot(78.3, 44, 'm_bes', 'start', -4)}
     const cont = G.s ? btn([U('cont'), h('small', {}, T(D.UI.stages[G.s.stage]))], () => play(false), (next ? '' : 'main ') + 'big') : null;
     if (!G.s) ng.classList.add('big');
     const ico = (i, k, fn) => btn([h('span', { class: 'ico', 'aria-hidden': 'true' }, i), U(k)], fn);
-    const cast = D.CH.cast.map(bust); cast.splice(2, 0, fireCanvas());
+    /* персонажи говорят, если на них нажать */
+    let bubbleT = 0;
+    const say = (box, id) => {
+      const old = $('#menu .bubble'); if (old) old.remove(); clearTimeout(bubbleT);
+      const full = T(id === 'hero' ? D.UI.herosay : D.NPCS[id].greet), first = full.split(/(?<=[.!?])\s/)[0];
+      const b = h('span', { class: 'bubble', role: 'status' }, h('b', {}, id === 'hero' ? U('player') : T(D.NPCS[id].name)), first);
+      box.append(b);
+      const r = b.getBoundingClientRect(), dx = r.left < 8 ? 8 - r.left : r.right > innerWidth - 8 ? innerWidth - 8 - r.right : 0; /* облачко не вылезает за экран */
+      if (dx) { b.style.marginLeft = dx + 'px'; b.style.setProperty('--ax', -dx + 'px'); }
+      box.classList.remove('hop'); void box.offsetWidth; box.classList.add('hop'); SND.talk(); setTimeout(SND.talk, 90);
+      bubbleT = setTimeout(() => b.remove(), 4200);
+    };
+    const cast = D.CH.cast.map(id => { const box = h('button', { type: 'button', class: 'who-c', 'aria-label': id === 'hero' ? U('player') : T(D.NPCS[id].name) }, bust(id)); box.onclick = () => say(box, id); return box; });
+    cast.splice(2, 0, fireCanvas());
     const goNav = h('nav', { class: 'go' }, next, cont, ng);
     /* глава 1 пройдена на 80% на любом устройстве: сервер знает лучший процент */
     if (D.CH.id === 'saka' && !next && window.NET.name) window.NET.get('chapters?player=' + encodeURIComponent(window.NET.name)).then(r => {
@@ -231,13 +248,29 @@ ${dot(77.45, 43.35, 'm_iss', 'start', 16)}${dot(78.3, 44, 'm_bes', 'start', -4)}
     }, () => {});
     if (!m.querySelector('.scene') || m.dataset.ch !== D.CH.id) { m.dataset.ch = D.CH.id; m.innerHTML = '<div class="scene">' + sceneSVG() + '</div>'; }
     [...m.children].forEach(n => { if (!n.classList.contains('scene')) n.remove(); });
-    m.append(h('div', { class: 'title' + (menuShown ? '' : ' enter') }, h('div', { class: 'ring', 'aria-hidden': 'true' }), h('h1', {}, 'TARIKH', h('span', {}, 'TIME TRAVEL')),
+    /* машина времени: годы бегут от сегодняшнего к эпохе главы */
+    const fmt = y => y < 0 ? (G.pref.lang ? U('bc') + ' ' + -y : -y + ' ' + U('bc')) : y + ' ' + U('ce');
+    const dial = h('span', { class: 'dial', 'aria-hidden': 'true' }, '◷ ' + fmt(D.CH.year));
+    if (!menuShown && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      const y0 = new Date().getFullYear(), y1 = D.CH.year, t0 = performance.now() + 500;
+      const run = now => { const t = Math.max(0, Math.min(1, (now - t0) / 1800)), e = 1 - Math.pow(1 - t, 3); dial.textContent = '◷ ' + fmt(Math.round(y0 + (y1 - y0) * e)); if (t < 1 && dial.isConnected) requestAnimationFrame(run); };
+      requestAnimationFrame(run);
+    }
+    const letters = [...'TARIKH'].map((c, i) => h('span', { class: 'l', style: `animation-delay:${(.15 + i * .08).toFixed(2)}s` }, c));
+    m.append(h('div', { class: 'title' + (menuShown ? '' : ' enter') }, h('div', { class: 'ring', 'aria-hidden': 'true' }), h('div', { class: 'orbit', 'aria-hidden': 'true' }, h('i'), h('i'), h('i')), h('h1', { 'aria-label': 'TARIKH TIME TRAVEL' }, letters, h('span', { class: 'sub' }, 'TIME TRAVEL')), dial,
       h('button', { type: 'button', class: 'chap', onclick: () => { SND.click(); chapters(); } }, h('b', {}, T(ct)), h('span', {}, T(cd))), h('p', {}, U('tagline')),
       goNav,
       h('nav', { class: 'more' }, ico('👥', 'duo', () => named(window.DUO.open)), ico('📜', 'chapters', chapters), ico('🏆', 'rating', rating), ico('📚', 'sources', () => sheet(U('sources'), sourcesView())), ico('⚙️', 'settings', settings)),
       h('div', { class: 'foot' }, window.NET.name ? btn([h('small', {}, U('player')), window.NET.name], () => window.DUO.askName(menu), 'who') : h('span'),
         h('div', { class: 'seg lang' }, ['RU', 'KZ'].map((l, i) => h('button', { type: 'button', 'aria-pressed': String(G.pref.lang === i), 'aria-label': ['Русский', 'Қазақша'][i], onclick: () => { G.pref.lang = i; G.savePref(); document.documentElement.lang = ['ru', 'kk'][i]; menu(); } }, l))))),
-      h('div', { class: 'cast', 'aria-hidden': 'true' }, cast));
+      h('div', { class: 'cast' }, cast));
+    parallax(m);
+  }
+  /* горы и холмы чуть сдвигаются за мышью или наклоном пальца: сцена кажется объёмной */
+  function parallax(m) {
+    if (m.dataset.px) return; m.dataset.px = 1;
+    const move = (x, y) => m.querySelectorAll('.scene .lay').forEach(g => { const d = +g.dataset.d; g.style.transform = `translate(${(-x * d).toFixed(1)}px,${(-y * d * .4).toFixed(1)}px)`; });
+    m.addEventListener('pointermove', e => move(e.clientX / innerWidth - .5, e.clientY / innerHeight - .5));
   }
 
   /* ---------- экран игры ---------- */
