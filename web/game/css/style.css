@@ -203,3 +203,6 @@ a{color:var(--madder)}
 .ch-khanate #prompt b,.ch-khanate .btn.main{background:var(--madder)}
 .ch-khanate .chapters li.cur{box-shadow:inset 4px 0 0 var(--gold)}
 .mapsvg.old text{font-family:Golos,serif}.mapsvg.old .b{fill:#5a2a1e}.mapsvg.old .s{font-weight:600}.mapsvg.old .r{stroke:#3b7f8f}.mapsvg.old .w{fill:#6aa3a8}
+
+/* края кадра чуть темнее */
+#game::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 58%,rgba(14,18,34,.3))}
