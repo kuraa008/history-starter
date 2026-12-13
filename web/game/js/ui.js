@@ -33,11 +33,11 @@
     const tx = (l, b, k, c, an) => `<text x="${X(l)}" y="${Y(b)}" class="${c || ''}" text-anchor="${an || 'middle'}">${U(k)}</text>`;
     const dot = (l, b, k, an, dy) => `<circle cx="${X(l)}" cy="${Y(b)}" r="5"/>` + `<text x="${X(l) + (an === 'end' ? -10 : 10)}" y="${Y(b) + (dy || 5)}" class="s" text-anchor="${an || 'start'}">${U(k)}</text>`;
     return `<svg class="mapsvg" viewBox="0 0 900 520" role="img" aria-label="${T(D.PHOTOS.map.title)}"><rect width="900" height="520" fill="#e2cf9f"/>
-<ellipse cx="${X(62)}" cy="${Y(43.4)}" rx="112" ry="66" fill="#a63d2f" opacity=".24"/><ellipse cx="${X(73.5)}" cy="${Y(43)}" rx="135" ry="62" fill="#c98a1e" opacity=".32"/><ellipse cx="${X(55)}" cy="${Y(36.4)}" rx="190" ry="46" fill="#5b4a6a" opacity=".22"/>
+<ellipse cx="${X(62)}" cy="${Y(43.4)}" rx="112" ry="66" fill="#a63d2f" opacity=".24"/><ellipse cx="${X(73.5)}" cy="${Y(43)}" rx="135" ry="62" fill="#c98a1e" opacity=".32"/>
 <polygon points="${P([[47, 45], [50, 46.8], [53, 46.6], [53, 45], [50.5, 44.5], [52, 42.5], [54, 41.5], [53.5, 39], [54, 37], [51, 36.7], [49, 38], [49.5, 40.5], [47.6, 43]])}" class="w"/><polygon points="${P([[58.3, 44], [58.6, 46], [60.5, 46.7], [61.7, 46], [60.6, 44.2]])}" class="w"/><polygon points="${P([[73.6, 45.2], [74.5, 46.6], [77, 46.9], [79.2, 46.6], [77, 46.2], [75, 45.9], [74.2, 44.9]])}" class="w"/>
 <polyline points="${P([[77, 41.4], [72, 40.9], [69, 40.6], [67.6, 43], [65.5, 44.8], [61.6, 46]])}" class="r"/><polyline points="${P([[71, 37], [66.5, 37.4], [62.8, 39.6], [60, 42], [59.2, 44]])}" class="r"/><polyline points="${P([[81, 43.8], [78, 43.9], [75.4, 45]])}" class="r"/>
 ${tx(50.6, 43.4, 'm_casp', 'wt')}${tx(59.7, 47.2, 'm_aral', 'wt')}${tx(76.5, 47.5, 'm_balk', 'wt')}${tx(64, 46, 'm_syr', 'wt', 'start')}${tx(61.3, 39.1, 'm_amu', 'wt', 'end')}
-${tx(62.2, 43.4, 'm_mass', 'b')}${tx(72.2, 42.2, 'm_tig', 'b')}${tx(55, 36.2, 'm_per', 'b')}${tx(66.6, 43.9, 'm_ara', 'q')}${tx(63.4, 41, 'm_ara', 'q')}
+${tx(62.2, 43.4, 'm_mass', 'b')}${tx(72.2, 42.2, 'm_tig', 'b')}
 ${dot(77.45, 43.35, 'm_iss', 'start', 16)}${dot(78.3, 44, 'm_bes', 'start', -4)}${dot(75.5, 43.8, 'm_tam', 'end', -4)}${dot(84.3, 47.2, 'm_shi', 'end')}${dot(86.4, 49.4, 'm_ber', 'end')}
 <text x="880" y="504" class="n" text-anchor="end">${U('m_note')}</text></svg>`;
   }
@@ -76,8 +76,7 @@ ${dot(77.45, 43.35, 'm_iss', 'start', 16)}${dot(78.3, 44, 'm_bes', 'start', -4)}
   function toast(p, ms) { const t = $('#toast'); t.replaceChildren(Array.isArray(p) && typeof p[0] === 'string' ? T(p) : p); t.hidden = false; t.classList.remove('in'); void t.offsetWidth; t.classList.add('in'); clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, ms || 4200); }
   function learned(res, title) {
     if (!res) return;
-    if (res.clue) { SND.find(); toast(h('span', {}, h('b', {}, U('clue') + ' ' + G.count('clues').join('/') + ': '), T(res.clue.a))); }
-    else toast(h('span', {}, h('b', {}, U('added') + ': '), title), 2600);
+    SND.find(); toast(h('span', {}, h('b', {}, U('added') + ': '), title), 2600);
     if (G.s.stage === 'era' && G.expeditionDone()) setTimeout(() => toast(D.UI.ready, 6500), 2800);
   }
 
@@ -122,12 +121,11 @@ ${dot(77.45, 43.35, 'm_iss', 'start', 16)}${dot(78.3, 44, 'm_bes', 'start', -4)}
     const item = (on, id, f) => h('article', { class: 'item' + (on ? '' : ' off') }, on ? pic(f.photo, false) : h('div', { class: 'q' }, '?'), h('div', {}, h('h3', {}, on ? T(f.title) : U('unk')), on ? h('p', {}, T(f.text)) : null, on ? srcLine(f.src) : null));
     const V = {
       quests: () => h('ul', { class: 'quests' }, G.quests().map(q => h('li', { class: q.done ? 'ok' : '' }, h('span', {}, q.t), q.n ? h('b', {}, q.n) : null))),
-      case: () => [h('div', { class: 'board' }, D.CLUES.map(c => { const on = G.knows(c.by); return h('div', { class: 'clue' + (on ? ' on' : '') }, h('h3', {}, T(c.q)), h('p', {}, on ? T(c.a) : U('notyet'))); })), G.clues().length === D.CLUES.length ? h('p', { class: 'verdict' }, T(D.VERDICT)) : null],
       npcs: () => Object.entries(D.NPCS).map(([id, n]) => { const on = s.met[id], known = n.topics.concat(n.debrief || []).filter(t => s.seen[id + '.' + t.id]); return h('article', { class: 'item' + (on ? '' : ' off') }, on ? bust(id) : h('div', { class: 'q' }, '?'), h('div', {}, h('h3', {}, on ? T(n.name) : U('unknpc')), on ? h('p', { class: 'src' }, T(n.role)) : null, known.map(t => h('details', {}, h('summary', {}, T(t.q)), h('p', {}, T(t.a)), t.photo ? pic(t.photo, null, true) : null, srcLine(t.src))))); }),
       chrono: () => h('ol', { class: 'chrono' }, G.chrono().map(c => h('li', { class: c.on ? '' : 'off' }, h('b', {}, T(c.d)), h('span', {}, c.on ? T(c.t) : U('notyet'))))),
       src: () => sourcesView()
     };
-    for (const k of ['doc', 'art', 'place']) V[k] = () => Object.entries(D.FINDS).filter(([, f]) => f.kind === k).map(([id, f]) => item(s.finds[id], id, f));
+    for (const k of ['place']) V[k] = () => Object.entries(D.FINDS).filter(([, f]) => f.kind === k).map(([id, f]) => item(s.finds[id], id, f));
     const tabs = h('nav', { class: 'tabs', role: 'tablist' });
     const draw = () => { tabs.replaceChildren(...Object.entries(D.UI.tabs).map(([k, v]) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(k === tab), onclick: () => { tab = k; SND.click(); draw(); } }, T(v)))); body.replaceChildren(...[V[tab]()].flat(9).filter(Boolean)); body.scrollTop = 0; };
     const after = archiveBack || close; archiveBack = null;
@@ -154,18 +152,21 @@ ${dot(77.45, 43.35, 'm_iss', 'start', 16)}${dot(78.3, 44, 'm_bes', 'start', -4)}
   }
   function chapters() {
     const passed = G.s && G.s.stage === 'done';
-    sheet(U('chapters'), h('ol', { class: 'chapters' }, D.CHAPTERS.map(([t, d], i) => h('li', { class: i === 0 || (i === 1 && passed) ? 'on' : '' }, h('b', {}, String(i + 1)), h('div', {}, h('h3', {}, T(t)), h('small', {}, T(d))), i === 0 ? btn(passed ? U('done') : U('play'), () => { close(); play(!G.s); }, 'main') : h('em', {}, i === 1 && passed ? U('soon') : U('locked'))))));
+    sheet(U('chapters'), h('ol', { class: 'chapters' }, D.CHAPTERS.map(([t, d], i) => h('li', { class: i === 0 || (i === 1 && passed) ? 'on' : '' }, h('b', {}, String(i + 1)), h('div', {}, h('h3', {}, T(t)), h('small', {}, T(d))), i === 0 ? btn(passed ? U('done') : U('play'), () => { close(); named(() => play(!G.s)); }, 'main') : h('em', {}, i === 1 && passed ? U('soon') : U('locked'))))));
   }
   function play(fresh) {
     if (fresh) G.start();
     const s = G.s; $('#menu').hidden = true; document.body.classList.remove('inmenu');
     window.W.go(s.loc, s.pos, () => { window.W.lock(false); hud(); });
   }
+  /* играть можно только под именем; если у имени уже есть прогресс, вернёмся в меню с кнопкой «Продолжить» */
+  const named = fn => window.NET.name ? fn() : window.DUO.askName(() => { menu(); if (!G.s) fn(); });
   function menu() {
     window.W.lock(true); const m = $('#menu'); m.hidden = false; document.body.classList.add('inmenu');
-    const ng = btn(U('newgame'), () => { if (G.s && !ng.dataset.sure) { ng.dataset.sure = 1; ng.textContent = U('overwrite'); return; } play(true); }, G.s ? '' : 'main');
+    const ng = btn(U('newgame'), () => { if (G.s && !ng.dataset.sure) { ng.dataset.sure = 1; ng.textContent = U('overwrite'); return; } named(() => play(true)); }, G.s ? '' : 'main');
     m.replaceChildren(h('div', { class: 'title' }, h('h1', {}, 'TARIKH', h('span', {}, 'TIME TRAVEL')), h('p', {}, U('tagline')),
-      h('nav', {}, G.s ? btn(U('cont'), () => play(false), 'main') : null, ng, btn(U('chapters'), chapters), btn(U('settings'), settings), btn(U('sources'), () => sheet(U('sources'), sourcesView()))),
+      h('nav', {}, G.s ? btn(U('cont'), () => play(false), 'main') : null, ng, btn(U('duo'), () => named(window.DUO.open)), btn(U('chapters'), chapters), btn(U('settings'), settings), btn(U('sources'), () => sheet(U('sources'), sourcesView()))),
+      window.NET.name ? btn(U('player') + ': ' + window.NET.name, () => window.DUO.askName(menu), 'who') : null,
       h('div', { class: 'seg lang' }, ['Русский', 'Қазақша'].map((l, i) => h('button', { type: 'button', 'aria-pressed': String(G.pref.lang === i), onclick: () => { G.pref.lang = i; G.savePref(); document.documentElement.lang = ['ru', 'kk'][i]; menu(); } }, l)))),
       h('div', { class: 'cast', 'aria-hidden': 'true' }, ['elder', 'commander', 'hero', 'keeper', 'warrior'].map(bust)));
   }
@@ -174,9 +175,9 @@ ${dot(77.45, 43.35, 'm_iss', 'start', 16)}${dot(78.3, 44, 'm_bes', 'start', -4)}
   function hud() {
     if (!G.s) return;
     $('#quest').replaceChildren(...G.current().map(q => h('li', { class: q.done ? 'ok' : '' }, h('span', {}, q.t), q.n ? h('b', {}, q.n) : null)));
-    $('#b-arch').textContent = U('archive'); $('#b-set').textContent = U('settings');
+    $('#b-arch').textContent = U('archive'); window.DUO.poll(); $('#b-set').textContent = U('settings');
   }
-  const VERB = { npc: 'talk', bark: 'talk', portal: 'enter', pult: 'pult', door: 'door', art: 'scan', doc: 'read', place: 'look' };
+  const VERB = { npc: 'talk', bark: 'talk', portal: 'enter', pult: 'pult', door: 'door', place: 'look' };
   let last = null;
   function prompt(p, x, y) {
     const e = $('#prompt'); $('#act').classList.toggle('on', !!p);
@@ -190,6 +191,7 @@ ${dot(77.45, 43.35, 'm_iss', 'start', 16)}${dot(78.3, 44, 'm_bes', 'start', -4)}
     const k = 160 / M.w, g = c.getContext('2d'); if (mmMap !== sc.mapId) { mm = A.mk(160, Math.round(M.h * k)); mm.getContext('2d').drawImage(M.ground, 0, 0, mm.width, mm.height); mmMap = sc.mapId; c.width = mm.width; c.height = mm.height; }
     g.drawImage(mm, 0, 0); const dot = (x, y, col, r) => { g.fillStyle = '#1d1410'; g.fillRect(x * k - r - 1, y * k - r - 1, r * 2 + 2, r * 2 + 2); g.fillStyle = col; g.fillRect(x * k - r, y * k - r, r * 2, r * 2); };
     for (const p of sc.spots) { if (p.act === 'portal') dot(p.x, p.y, sc.portalOn() ? '#62e6d2' : '#8b9aa0', 2); else if (p.find && !G.s.finds[p.find]) dot(p.x, p.y, '#f0b94a', 1); else if (p.id) dot(p.x, p.y, p.npc.mark.visible ? '#e2543f' : '#efe3c8', 1.5); }
+    for (const a of Object.values(sc.mates)) dot(a.sp.x, a.sp.y, '#8ff0e0', 2);
     dot(sc.hero.sp.x, sc.hero.sp.y, '#ffffff', 2);
   }
   function entered(map) { hud(); const e = $('#place'); e.textContent = T(D.UI[map]); e.classList.remove('in'); void e.offsetWidth; e.classList.add('in'); }
@@ -198,16 +200,17 @@ ${dot(77.45, 43.35, 'm_iss', 'start', 16)}${dot(78.3, 44, 'm_bes', 'start', -4)}
   function tunnel(past, done) {
     const box = $('#tunnel'), c = box.querySelector('canvas'), g = c.getContext('2d'), yr = box.querySelector('b'); box.hidden = false; box.querySelector('p').textContent = U(past ? 'tunnel1' : 'tunnel2');
     c.width = 240; c.height = Math.max(120, Math.round(240 * innerHeight / innerWidth)); if (c.height > 480) c.height = 480;
-    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, A0 = past ? 2126 : -500, A1 = past ? -500 : 2126, dur = calm ? 1200 : 3000, t0 = performance.now(), cols = ['#0d3b45', '#1c7c80', '#3fb8a9', '#8ff5e4', '#f0b94a', '#a63d2f'];
+    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, epoch = T(D.CHAPTERS[0][1]), A0 = past ? 2126 : -300, A1 = past ? -800 : 2126, dur = calm ? 1200 : 3000, t0 = performance.now(), cols = ['#0d3b45', '#1c7c80', '#3fb8a9', '#8ff5e4', '#f0b94a', '#a63d2f'];
     const iv = setInterval(() => {
       const t = Math.min(1, (performance.now() - t0) / dur), e = t * t * (3 - 2 * t), y = Math.round(A0 + (A1 - A0) * e);
-      yr.textContent = y < 0 ? (G.pref.lang ? U('bc') + ' ' + -y : -y + ' ' + U('bc')) : y + ' ' + U('ce');
+      /* в конце пути вместо одного года показываем века всей главы */
+      yr.textContent = t >= (past ? .85 : 2) || (!past && t < .15) ? epoch : y < 0 ? (G.pref.lang ? U('bc') + ' ' + -y : -y + ' ' + U('bc')) : y + ' ' + U('ce');
       if (!calm || t < .05) { g.fillStyle = '#0a1c22'; g.fillRect(0, 0, c.width, c.height); for (let i = 22; i >= 0; i--) { const z = ((i / 22 + (past ? -1 : 1) * (1 - t) * 3 + 9) % 1), r = Math.pow(z, 2.2) * c.width * .85; g.strokeStyle = cols[i % cols.length]; g.globalAlpha = .25 + z * .75; g.lineWidth = 1 + z * 7; g.setLineDash([8 + z * 30, 4 + z * 12]); g.lineDashOffset = t * 260 * (i % 2 ? 1 : -1); g.beginPath(); g.arc(c.width / 2, c.height / 2, r, 0, 7); g.stroke(); } g.globalAlpha = 1; }
       if (t >= 1) { clearInterval(iv); done(); setTimeout(() => { box.classList.add('out'); setTimeout(() => { box.hidden = true; box.classList.remove('out'); }, 500); }, 350); }
     }, 33);
   }
 
-  window.UI = { h, btn, pic, bust, open, close, toast, dialog, find, archive: to => { archive(to); }, archiveThen(to, back) { archiveBack = back; archive(to); }, settings, menu, prompt, minimap, entered, hud, tunnel, $, srcLine };
+  window.UI = { h, btn, pic, bust, open, close, toast, dialog, find, archive: to => { archive(to); }, archiveThen(to, back) { archiveBack = back; archive(to); }, settings, menu, prompt, minimap, entered, hud, tunnel, $, srcLine, sheet, play };
 
   /* ---------- запуск ---------- */
   function joystick() {
@@ -223,5 +226,6 @@ ${dot(77.45, 43.35, 'm_iss', 'start', 16)}${dot(78.3, 44, 'm_bes', 'start', -4)}
     document.documentElement.lang = ['ru', 'kk'][G.pref.lang];
     window.W.boot(); joystick(); $('#b-arch').onclick = () => { if (!window.W.input.locked) archive(); }; $('#b-set').onclick = () => { if (!window.W.input.locked) settings(); };
     $('#quest').onclick = () => { if (!window.W.input.locked) archive('quests'); }; menu();
+    if (window.NET.name) G.login().then(() => { if (!$('#menu').hidden && $('#modal').hidden) menu(); });
   });
 })();

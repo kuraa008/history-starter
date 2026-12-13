@@ -54,9 +54,6 @@
         ['menhir', 1230, 396, { solid: [8, 6] }], ['menhir', 1262, 416, { solid: [8, 6] }], ['menhir', 1400, 416, { solid: [8, 6] }], ['menhir', 1432, 396, { solid: [8, 6] }],
         ['mound', 1510, 590, { solid: [90, 24], find: 'p_berel', r: 66 }], ['spruce', 1440, 560, { solid: [8, 6] }], ['spruce', 1570, 620, { solid: [8, 6] }], ['spruce', 1545, 520, { solid: [8, 6] }],
         ['pit', 1380, 870, { flat: 1, solid: [116, 62], find: 'p_issyk', r: 88 }], ['wagon', 1500, 930, { solid: [60, 14] }],
-        /* находки */
-        ['relic', 735, 330, { find: 'a_sword' }], ['relic', 790, 520, { find: 'a_elk' }], ['relic', 1240, 1020, { find: 'a_deer' }], ['relic', 1480, 830, { find: 'a_headgear' }], ['relic', 1290, 780, { find: 'a_bowl' }],
-        ['capsule', 385, 790, { find: 'd_map' }], ['capsule', 690, 620, { find: 'd_herodotus' }], ['capsule', 820, 260, { find: 'd_behistun' }], ['capsule', 1450, 960, { find: 'd_versions' }]
       ],
       scatter: 150,
       npcs: [
@@ -114,7 +111,7 @@
       if (!this.textures.exists(gk)) { const c = M.river ? A.steppe(M) : A.room(M); this.textures.addCanvas(gk, c); M.ground = c; }
       this.add.image(0, 0, gk).setOrigin(0).setDepth(-1000);
       this.solids = this.physics.add.staticGroup();
-      this.spots = []; this.anims2 = []; this.actors = [];
+      this.spots = []; this.anims2 = []; this.actors = []; this.mates = {};
       this.physics.world.setBounds(M.river ? 10 : 16, M.top || 66, M.w - (M.river ? 20 : 32), M.h - (M.top || 66) - 18);
 
       for (const o of M.objects) this.put(o);
@@ -185,6 +182,30 @@
       if (s.id) a.mark = this.add.image(0, 0, 'mark#0').setOrigin(.5, 1).setDepth(5000);
       a.spot = s; this.spots.push(s);
     }
+    /* напарники по комнате: появился, переместился, ушёл */
+    showMates(list) {
+      for (const m of list) {
+        if (m.map !== this.mapId) continue;
+        let a = this.mates[m.name];
+        if (!a) {
+          const n = [...m.name].reduce((x, c) => (x * 31 + c.codePointAt(0)) % 997, 7) % 4, look = Object.assign({}, A.HERO, { top: ['#b5533c', '#7a4fa3', '#d98f2b', '#4f8a3c'][n] });
+          a = this.mates[m.name] = this.actor(charTex(this, 'mate' + n, look), m.x, m.y);
+          a.label = this.add.text(m.x, m.y, m.name, { fontFamily: 'Golos, sans-serif', fontSize: '8px', fontStyle: 'bold', color: '#ffffff', stroke: '#16272e', strokeThickness: 2 }).setResolution(6).setOrigin(.5, 1).setDepth(5001);
+        }
+        a.to = [m.x, m.y];
+      }
+      for (const name of Object.keys(this.mates)) if (!list.some(m => m.name === name && m.map === this.mapId)) {
+        const a = this.mates[name]; [a.sp, a.sh, a.label].forEach(x => x.destroy()); this.actors.splice(this.actors.indexOf(a), 1); delete this.mates[name];
+      }
+    }
+    moveMates(dt) {
+      for (const a of Object.values(this.mates)) {
+        let dx = a.to[0] - a.sp.x, dy = a.to[1] - a.sp.y; const l = Math.hypot(dx, dy);
+        if (l > 220) { a.sp.setPosition(a.to[0], a.to[1]); dx = dy = 0; } // прошёл через дверь или портал
+        else if (l > 1) { const st = Math.min(l, Math.max(108, l * 2.5) * dt / 1000); a.sp.x += dx / l * st; a.sp.y += dy / l * st; } else dx = dy = 0;
+        this.pose(a, dx, dy, dt); a.label.setPosition(a.sp.x, a.sp.y - 36);
+      }
+    }
     pose(a, dx, dy, dt) {
       const moving = Math.abs(dx) + Math.abs(dy) > .01;
       if (moving) { if (Math.abs(dx) > Math.abs(dy) * 1.05) { a.dir = 'side'; a.flip = dx < 0; } else { a.dir = dy < 0 ? 'up' : 'down'; } a.t += dt; } else a.t = 0;
@@ -223,6 +244,7 @@
         this.pose(a, dx, dy, dt); a.spot.x = a.sp.x; a.spot.y = a.sp.y;
         if (a.mark) a.mark.setAlpha(near ? 0 : 1).setPosition(a.sp.x, a.sp.y - 37 + Math.sin(time / 260) * 2);
       }
+      this.moveMates(dt);
       for (const r of this.anims2) if ((r.t += dt) > r.every) { r.t = 0; r.f = (r.f + 1) % r.n; r.im.setTexture(r.key + '#' + r.f); }
 
       /* ближайшее, с чем можно взаимодействовать */
@@ -242,9 +264,14 @@
     boot() {
       game = new Phaser.Game({ type: Phaser.AUTO, parent: 'game', backgroundColor: '#16272e', pixelArt: true, roundPixels: true, scale: { mode: Phaser.Scale.RESIZE, width: '100%', height: '100%' }, physics: { default: 'arcade' }, audio: { noAudio: true }, banner: false, input: { keyboard: false }, scene: [] });
       game.scene.add('world', World, false);
+      /* телефон повернули или окно растянули: подгоняем размер игры */
+      const box = document.getElementById('game'); new ResizeObserver(() => { if (game.isBooted) game.scale.resize(box.clientWidth, box.clientHeight); }).observe(box);
       return game;
     },
     go(map, at, cb) { readyCb = cb || null; if (G.s) { G.s.loc = map; G.s.pos = at || null; G.save(); } input.keys = {}; if (game.scene.isActive('world') || game.scene.isPaused('world')) scene.scene.restart({ map, at }); else game.scene.start('world', { map, at }); },
+    /* где стоит герой; null, если открыто меню */
+    where() { const on = scene && scene.hero && game.scene.isActive('world') && document.body.classList.contains('inmenu') === false; return on ? { map: scene.mapId, x: Math.round(scene.hero.sp.x), y: Math.round(scene.hero.sp.y) } : null; },
+    mates(list) { if (scene && scene.mates && game.scene.isActive('world')) scene.showMates(list); },
     stop() { if (scene && game.scene.isActive('world')) game.scene.stop('world'); },
     lock(v) { input.locked = v; if (v) { input.keys = {}; input.jx = input.jy = 0; window.UI.prompt(null); } },
     refresh() { if (scene && scene.spots && game.scene.isActive('world')) scene.refresh(); },
@@ -263,7 +290,7 @@
       const era = scene.mapId === 'steppe';
       if (!scene.portalOn()) {
         if (!era) return window.UI.toast(D.UI.needmission);
-        const left = ['keys', 'clues', 'art', 'doc', 'place'].map((k, i) => [k, i]).filter(([k]) => G.count(k)[0] < G.count(k)[1]).map(([k, i]) => { const q = G.quests()[i + 2]; return q.t + ' ' + q.n; });
+        const left = ['keys', 'place'].map((k, i) => [k, i]).filter(([k]) => G.count(k)[0] < G.count(k)[1]).map(([k, i]) => { const q = G.quests()[i + 2]; return q.t + ' ' + q.n; });
         return window.UI.toast([0, 1].map(l => D.UI.portalwait[l] + ' ' + left.join('; ')), 6500);
       }
       W.lock(true); window.SND.portal();

@@ -133,7 +133,9 @@ func orderAnswer(w http.ResponseWriter, r *http.Request) {
 		points = 10
 	}
 
-	total, err := saveAnswer(r.Context(), in.Player, "order", in.A+"+"+in.B, correct, points)
+	// Пара «А и Б» и пара «Б и А» — это один и тот же вопрос.
+	question := min(in.A, in.B) + "+" + max(in.A, in.B)
+	saved, err := saveAnswer(r.Context(), in.Player, "order", question, correct, points)
 	if err != nil {
 		log.Println("ошибка базы:", err)
 		http.Error(w, "ошибка сервера", http.StatusInternalServerError) // 500
@@ -141,8 +143,8 @@ func orderAnswer(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"correct": correct,
-		"points":  points,
-		"total":   total,
+		"points":  saved.Points,
+		"total":   saved.Total,
 		"a":       map[string]string{"title": a.Title, "date": a.DateLabel, "text": a.Text},
 		"b":       map[string]string{"title": b.Title, "date": b.DateLabel, "text": b.Text},
 	})
@@ -189,7 +191,7 @@ func mapAnswer(w http.ResponseWriter, r *http.Request) {
 		points = 0
 	}
 
-	total, err := saveAnswer(r.Context(), in.Player, "map", e.ID, points >= 75, points)
+	saved, err := saveAnswer(r.Context(), in.Player, "map", e.ID, points >= 75, points)
 	if err != nil {
 		log.Println("ошибка базы:", err)
 		http.Error(w, "ошибка сервера", http.StatusInternalServerError) // 500
@@ -197,8 +199,8 @@ func mapAnswer(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"km":     int(km),
-		"points": points,
-		"total":  total,
+		"points": saved.Points,
+		"total":  saved.Total,
 		"lat":    e.Lat,
 		"lng":    e.Lng,
 		"place":  e.Place,
@@ -208,25 +210,11 @@ func mapAnswer(w http.ResponseWriter, r *http.Request) {
 
 // ---------- очки и таблица лидеров ----------
 
-// saveAnswer начисляет очки игроку и записывает ответ в журнал.
-// Возвращает, сколько очков у игрока стало всего.
-func saveAnswer(ctx context.Context, player, game, question string, correct bool, points int) (int, error) {
-	// Одна команда: если игрока ещё нет, создать, иначе прибавить очки.
-	// Проверка «есть ли игрок» и изменение не разделены, поэтому два
-	// одновременных ответа не потеряют очки друг друга.
-	var total int
-	err := db.QueryRow(ctx,
-		`INSERT INTO players (name, points, answers) VALUES ($1, $2, 1)
-		 ON CONFLICT (name) DO UPDATE
-		 SET points = players.points + $2, answers = players.answers + 1
-		 RETURNING points`, player, points).Scan(&total)
-	if err != nil {
-		return 0, err
-	}
-	_, err = db.Exec(ctx,
-		`INSERT INTO answers (player, game, question, correct, points) VALUES ($1, $2, $3, $4, $5)`,
-		player, game, question, correct, points)
-	return total, err
+// saveAnswer сохраняет ответ в играх стартера. После ответа сервер показывает
+// правильный вариант, поэтому засчитывается только первый ответ на вопрос.
+// Сама запись в базу: recordAnswer в game_db.go.
+func saveAnswer(ctx context.Context, player, game, question string, correct bool, points int) (Saved, error) {
+	return recordAnswer(ctx, Answer{Player: player, Game: game, Question: question, Correct: correct, Points: points})
 }
 
 // GET /api/leaderboard — двадцать лучших игроков
@@ -306,11 +294,15 @@ func createTables(ctx context.Context) error {
 			points     INT NOT NULL,
 			created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 		);`)
-	return err
+	if err != nil {
+		return err
+	}
+	return createGameTables(ctx) // таблицы игры TARIKH, см. game_db.go
 }
 
 func main() {
 	loadEvents()
+	loadQuiz()
 
 	dbURL := os.Getenv("DATABASE_URL")
 	if dbURL == "" {
@@ -334,6 +326,7 @@ func main() {
 	http.HandleFunc("/api/map/question", mapQuestion)
 	http.HandleFunc("/api/map/answer", mapAnswer)
 	http.HandleFunc("/api/leaderboard", leaderboard)
+	gameRoutes() // адреса игры TARIKH, см. game_api.go
 	http.Handle("/", http.FileServer(http.Dir("web"))) // всё остальное — файлы из папки web
 
 	port := os.Getenv("PORT") // если порт 8080 занят, запусти с другим: PORT=8090
