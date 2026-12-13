@@ -130,6 +130,7 @@ go test -v .
 
 | Участник | Часть |
 |---|---|
-| [W1tson](https://github.com/W1tson) | идея игры |
-| [Xplusguest](https://github.com/Xplusguest) | дизайн и сама игра: карты, персонажи, диалоги |
-| [kuraa008](https://github.com/kuraa008) | база данных, сервер, комнаты на двоих, тесты |
+| [W1tson](https://github.com/W1tson) | идея и геймплей игры |
+| [Xplusguest](https://github.com/Xplusguest) | основная часть геймплея, дизайн: карты, персонажи, диалоги |
+| [kuraa008](https://github.com/kuraa008) | база данных, сервер, комнаты на двоих, автотесты |
+| [reqtufp2](https://github.com/reqtufp2) | тестирование игры |
