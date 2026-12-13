@@ -24,7 +24,8 @@
   const SND = window.SND = {
     click: () => tone(420, .06, 'square', .02), talk: () => tone(200 + Math.random() * 60, .04, 'triangle', .03),
     find: () => [523, 659, 784].forEach((f, i) => tone(f, .25, 'triangle', .06, 0, i * .09)), good: () => [587, 880].forEach((f, i) => tone(f, .25, 'triangle', .07, 0, i * .1)),
-    bad: () => tone(220, .35, 'sawtooth', .035, 130), portal: () => { tone(90, 2.2, 'sawtooth', .04, 900); tone(180, 2.2, 'sine', .07, 1400); }
+    bad: () => tone(220, .35, 'sawtooth', .035, 130), gold: () => [784, 988, 1175, 1568].forEach((f, i) => tone(f, .3, 'triangle', .05, 0, i * .07)), full: () => [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, .45, 'triangle', .07, 0, i * .14)),
+    horse: () => [140, 110, 140, 110].forEach((f, i) => tone(f, .07, 'square', .04, 0, i * .09)), combo: k => [0, 1, 2].forEach(i => tone(520 * Math.pow(1.122, Math.min(k, 10)) * [1, 1.26, 1.5][i], .22, 'triangle', .06, 0, i * .07)), portal: () => { tone(90, 2.2, 'sawtooth', .04, 900); tone(180, 2.2, 'sine', .07, 1400); }
   };
 
   /* ---------- картинки ---------- */
@@ -52,7 +53,7 @@ ${dot(77.45, 43.35, 'm_iss', 'start', 16)}${dot(78.3, 44, 'm_bes', 'start', -4)}
   }
   /* 2D-портрет: тот же персонаж, крупно */
   function bust(id) {
-    const c = A.mk(24, 27), g = c.getContext('2d'), L = id === 'hero' ? A.HERO : D.NPCS[id].look; c.className = 'bust'; c.setAttribute('role', 'img'); c.setAttribute('aria-label', id === 'hero' ? 'TARIKH' : T(D.NPCS[id].name));
+    const c = A.mk(24, 27), g = c.getContext('2d'), L = id === 'hero' ? window.GOLD.look(A.HERO, 10) : D.NPCS[id].look; c.className = 'bust'; c.setAttribute('role', 'img'); c.setAttribute('aria-label', id === 'hero' ? 'TARIKH' : T(D.NPCS[id].name));
     g.drawImage(A.charFrame(Object.assign({}, L, { item: null }), 'down', 0), 0, 0); return c;
   }
   const srcLine = list => list && list.length ? h('p', { class: 'src' }, U('src') + ': ', list.map((k, i) => { const s = D.SOURCES[k]; return [i ? '; ' : '', s.u ? h('a', { href: s.u, target: '_blank', rel: 'noopener' }, T(s.t)) : T(s.t)]; })) : null;
@@ -142,7 +143,7 @@ ${dot(77.45, 43.35, 'm_iss', 'start', 16)}${dot(78.3, 44, 'm_bes', 'start', -4)}
   function settings() {
     const inMenu = !$('#menu').hidden, p = G.pref, re = () => { G.savePref(); document.documentElement.lang = ['ru', 'kk'][p.lang]; if (inMenu) menu(); hud(); settings(); };
     const seg = (cur, opts, set) => h('div', { class: 'seg' }, opts.map(([v, l]) => h('button', { type: 'button', 'aria-pressed': String(cur === v), onclick: () => { set(v); re(); } }, l)));
-    const rb = btn(U('reset'), () => { if (!rb.dataset.sure) { rb.dataset.sure = 1; rb.textContent = U('resetq'); return; } G.wipe(); window.W.stop(); close(); menu(); }, 'danger');
+    const rb = btn(U('reset'), () => { if (!rb.dataset.sure) { rb.dataset.sure = 1; rb.textContent = U(window.NET.room ? 'againq' : 'resetq'); return; } window.W.stop(); (window.NET.room ? G.start() : Promise.resolve(G.wipe())).then(() => { close(); menu(); }); }, 'danger');
     sheet(U('settings'), [
       h('div', { class: 'row' }, h('span', {}, U('lang')), seg(p.lang, [[0, 'Русский'], [1, 'Қазақша']], v => { p.lang = v; })),
       h('div', { class: 'row' }, h('span', {}, U('sound')), seg(p.sound, [[true, U('on')], [false, U('off')]], v => { p.sound = v; })),
@@ -154,18 +155,20 @@ ${dot(77.45, 43.35, 'm_iss', 'start', 16)}${dot(78.3, 44, 'm_bes', 'start', -4)}
     const passed = G.s && G.s.stage === 'done';
     sheet(U('chapters'), h('ol', { class: 'chapters' }, D.CHAPTERS.map(([t, d], i) => h('li', { class: i === 0 || (i === 1 && passed) ? 'on' : '' }, h('b', {}, String(i + 1)), h('div', {}, h('h3', {}, T(t)), h('small', {}, T(d))), i === 0 ? btn(passed ? U('done') : U('play'), () => { close(); named(() => play(!G.s)); }, 'main') : h('em', {}, i === 1 && passed ? U('soon') : U('locked'))))));
   }
-  function play(fresh) {
-    if (fresh) G.start();
+  async function play(fresh) {
+    /* в комнате чужую игру без подтверждения не стираем: если ход игры не загрузился, загружаем */
+    if (!fresh && !G.s) await G.login();
+    if (fresh ? !(await G.start()) : !G.s) return toast(D.UI.offline);
     const s = G.s; $('#menu').hidden = true; document.body.classList.remove('inmenu');
     window.W.go(s.loc, s.pos, () => { window.W.lock(false); hud(); });
   }
   /* играть можно только под именем; если у имени уже есть прогресс, вернёмся в меню с кнопкой «Продолжить» */
   const named = fn => window.NET.name ? fn() : window.DUO.askName(() => { menu(); if (!G.s) fn(); });
   function menu() {
-    window.W.lock(true); const m = $('#menu'); m.hidden = false; document.body.classList.add('inmenu');
-    const ng = btn(U('newgame'), () => { if (G.s && !ng.dataset.sure) { ng.dataset.sure = 1; ng.textContent = U('overwrite'); return; } named(() => play(true)); }, G.s ? '' : 'main');
+    window.W.stop(); window.W.lock(true); const m = $('#menu'), room = window.NET.room; m.hidden = false; document.body.classList.add('inmenu');
+    const ng = btn(U('newgame'), () => { if ((G.s || room) && !ng.dataset.sure) { ng.dataset.sure = 1; ng.textContent = U(window.NET.room ? 'againq' : 'overwrite'); return; } named(() => play(true)); }, G.s ? '' : 'main');
     m.replaceChildren(h('div', { class: 'title' }, h('h1', {}, 'TARIKH', h('span', {}, 'TIME TRAVEL')), h('p', {}, U('tagline')),
-      h('nav', {}, G.s ? btn(U('cont'), () => play(false), 'main') : null, ng, btn(U('duo'), () => named(window.DUO.open)), btn(U('chapters'), chapters), btn(U('settings'), settings), btn(U('sources'), () => sheet(U('sources'), sourcesView()))),
+      h('nav', {}, G.s || room ? btn(U('cont') + (window.NET.room ? ' (' + U('room') + ' ' + window.NET.room + ')' : ''), () => play(false), 'main') : null, ng, btn(U('duo'), () => named(window.DUO.open)), btn(U('chapters'), chapters), btn(U('settings'), settings), btn(U('sources'), () => sheet(U('sources'), sourcesView()))),
       window.NET.name ? btn(U('player') + ': ' + window.NET.name, () => window.DUO.askName(menu), 'who') : null,
       h('div', { class: 'seg lang' }, ['Русский', 'Қазақша'].map((l, i) => h('button', { type: 'button', 'aria-pressed': String(G.pref.lang === i), onclick: () => { G.pref.lang = i; G.savePref(); document.documentElement.lang = ['ru', 'kk'][i]; menu(); } }, l)))),
       h('div', { class: 'cast', 'aria-hidden': 'true' }, ['elder', 'commander', 'hero', 'keeper', 'warrior'].map(bust)));
@@ -174,7 +177,7 @@ ${dot(77.45, 43.35, 'm_iss', 'start', 16)}${dot(78.3, 44, 'm_bes', 'start', -4)}
   /* ---------- экран игры ---------- */
   function hud() {
     if (!G.s) return;
-    $('#quest').replaceChildren(...G.current().map(q => h('li', { class: q.done ? 'ok' : '' }, h('span', {}, q.t), q.n ? h('b', {}, q.n) : null)));
+    $('#quest').replaceChildren(...G.current().map(q => h('li', { class: q.done ? 'ok' : '' }, h('span', {}, q.t), q.n ? h('b', {}, q.n) : null)), G.s.stage === 'era' ? window.GOLD.bar() : '');
     $('#b-arch').textContent = U('archive'); window.DUO.poll(); $('#b-set').textContent = U('settings');
   }
   const VERB = { npc: 'talk', bark: 'talk', portal: 'enter', pult: 'pult', door: 'door', place: 'look' };
@@ -194,7 +197,10 @@ ${dot(77.45, 43.35, 'm_iss', 'start', 16)}${dot(78.3, 44, 'm_bes', 'start', -4)}
     for (const a of Object.values(sc.mates)) dot(a.sp.x, a.sp.y, '#8ff0e0', 2);
     dot(sc.hero.sp.x, sc.hero.sp.y, '#ffffff', 2);
   }
-  function entered(map) { hud(); const e = $('#place'); e.textContent = T(D.UI[map]); e.classList.remove('in'); void e.offsetWidth; e.classList.add('in'); }
+  function entered(map) {
+    const r = $('#ride'); r.hidden = map !== 'steppe'; r.classList.remove('on'); r.textContent = U('horse');
+    if (map === 'steppe' && !G.pref.rode) setTimeout(() => { if ($('#modal').hidden) toast(D.UI.horsehint, 6000); }, 4500);
+    hud(); const e = $('#place'); e.textContent = T(D.UI[map]); e.classList.remove('in'); void e.offsetWidth; e.classList.add('in'); }
 
   /* ---------- переход во времени ---------- */
   function tunnel(past, done) {
@@ -210,7 +216,10 @@ ${dot(77.45, 43.35, 'm_iss', 'start', 16)}${dot(78.3, 44, 'm_bes', 'start', -4)}
     }, 33);
   }
 
-  window.UI = { h, btn, pic, bust, open, close, toast, dialog, find, archive: to => { archive(to); }, archiveThen(to, back) { archiveBack = back; archive(to); }, settings, menu, prompt, minimap, entered, hud, tunnel, $, srcLine, sheet, play };
+  /* закрыть всё, что открыто поверх игры */
+  function clear() { const z = $('.zoom'); if (z) z.remove(); archiveBack = null; if (!$('#modal').hidden) close(); }
+
+  window.UI = { clear, h, btn, pic, bust, open, close, toast, dialog, find, archive: to => { archive(to); }, archiveThen(to, back) { archiveBack = back; archive(to); }, settings, menu, prompt, minimap, entered, hud, tunnel, $, srcLine, sheet, play };
 
   /* ---------- запуск ---------- */
   function joystick() {
@@ -220,9 +229,13 @@ ${dot(77.45, 43.35, 'm_iss', 'start', 16)}${dot(78.3, 44, 'm_bes', 'start', -4)}
     const mv = e => { const r = j.getBoundingClientRect(), R = r.width / 2; let x = (e.clientX - r.left - R) / R, y = (e.clientY - r.top - R) / R; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } window.W.input.jx = l < .18 ? 0 : x; window.W.input.jy = l < .18 ? 0 : y; k.style.transform = `translate(${x * R * .6}px,${y * R * .6}px)`; };
     const end = e => { if (e.pointerId !== id) return; id = null; window.W.input.jx = window.W.input.jy = 0; k.style.transform = ''; };
     j.addEventListener('pointerdown', e => { id = e.pointerId; j.setPointerCapture(id); mv(e); e.preventDefault(); }); j.addEventListener('pointermove', e => { if (e.pointerId === id) mv(e); }); j.addEventListener('pointerup', end); j.addEventListener('pointercancel', end);
+    $('#ride').addEventListener('click', () => { window.W.ride(); $('#ride').blur(); });
     $('#act').addEventListener('pointerdown', e => { e.preventDefault(); window.W.interact(); });
   }
   window.addEventListener('load', () => {
+    /* браузер достал из кеша старую страницу без новых частей: обновляем её один раз */
+    if (!window.GOLD || !$('#ride')) { try { if (sessionStorage.getItem('fresh')) return; sessionStorage.setItem('fresh', '1'); } catch (e) { return; } location.reload(); return; }
+    try { sessionStorage.removeItem('fresh'); } catch (e) { /* нет доступа */ }
     document.documentElement.lang = ['ru', 'kk'][G.pref.lang];
     window.W.boot(); joystick(); $('#b-arch').onclick = () => { if (!window.W.input.locked) archive(); }; $('#b-set').onclick = () => { if (!window.W.input.locked) settings(); };
     $('#quest').onclick = () => { if (!window.W.input.locked) archive('quests'); }; menu();

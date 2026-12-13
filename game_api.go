@@ -6,11 +6,15 @@ import (
 	"errors"
 	"log"
 	"net/http"
+	"regexp"
 	"slices"
 )
 
 // stages - этапы главы по порядку. Такие же названия в web/game/js/state.js.
 var stages = []string{"lab", "era", "back", "exam", "done"}
+
+// itemName - как выглядит название находки: p_issyk или elder.tomyris.
+var itemName = regexp.MustCompile(`^[a-z_]{1,24}(\.[a-z_]{1,24})?$`)
 
 func gameRoutes() {
 	http.HandleFunc("GET /api/progress", getProgress)
@@ -26,17 +30,20 @@ func gameRoutes() {
 
 // request - все поля, которые может прислать игра.
 type request struct {
-	Player   string    `json:"player"`
-	Epoch    string    `json:"epoch"`
-	Stage    string    `json:"stage"`
-	Findings []Finding `json:"findings"`
-	Room     string    `json:"room"`
-	Question string    `json:"question"`
-	Answer   string    `json:"answer"`
-	Run      string    `json:"run"` // номер попытки пройти всю проверку
-	Map      string    `json:"map"` // где стоит игрок, см. live.go
-	X        int       `json:"x"`
-	Y        int       `json:"y"`
+	Player   string          `json:"player"`
+	Epoch    string          `json:"epoch"`
+	Stage    string          `json:"stage"`
+	Findings []Finding       `json:"findings"`
+	Room     string          `json:"room"`
+	Question string          `json:"question"`
+	Answer   string          `json:"answer"`
+	Run      string          `json:"run"` // номер попытки пройти всю проверку
+	Map      string          `json:"map"` // где стоит игрок, см. live.go
+	X        int             `json:"x"`
+	Y        int             `json:"y"`
+	Npcs     json.RawMessage `json:"npcs"`
+	Ride     bool            `json:"ride"`
+	Round    int             `json:"round"` // какая по счёту игра в комнате
 }
 
 // readRequest разбирает JSON и проверяет имя. Если что-то не так, сам отвечает 400.
@@ -82,17 +89,33 @@ func getProgress(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, p)
 }
 
-// POST /api/progress {player, epoch, stage, findings} - сохранить этап и архив
+// POST /api/progress {player, epoch, stage, findings} - сохранить этап и архив.
+// С полями room и round сохраняет общий ход игры комнаты.
 func postProgress(w http.ResponseWriter, r *http.Request) {
 	in, ok := readRequest(w, r)
 	if !ok || !knownEpoch(w, in.Epoch) {
 		return
 	}
 	badFinding := func(f Finding) bool {
-		return !slices.Contains([]string{"seen", "met", "find"}, f.Kind) || f.Item == "" || len(f.Item) > 64
+		return !slices.Contains([]string{"seen", "met", "find"}, f.Kind) || !itemName.MatchString(f.Item)
 	}
 	if !slices.Contains(stages, in.Stage) || len(in.Findings) > 200 || slices.ContainsFunc(in.Findings, badFinding) {
 		http.Error(w, "неверный stage или findings", http.StatusBadRequest)
+		return
+	}
+	if in.Room != "" {
+		if in.Stage == "done" { // проверку знаний каждый сдаёт сам, за всю комнату её не закрыть
+			in.Stage = "exam"
+		}
+		changed, err := saveRoomProgress(r.Context(), in.Room, in.Player, in.Round, in.Stage, in.Findings)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		if changed {
+			roomChanged(in.Room)
+		}
+		writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 		return
 	}
 	if err := saveProgress(r.Context(), in.Player, in.Epoch, in.Stage, in.Findings); err != nil {
@@ -103,9 +126,24 @@ func postProgress(w http.ResponseWriter, r *http.Request) {
 }
 
 // POST /api/progress/reset {player, epoch} - новая игра. Очки остаются.
+// С полем room начинает заново вся комната.
 func postReset(w http.ResponseWriter, r *http.Request) {
 	in, ok := readRequest(w, r)
 	if !ok {
+		return
+	}
+	if in.Room != "" {
+		if err := restartRoom(r.Context(), in.Room, in.Player); err != nil {
+			fail(w, err)
+			return
+		}
+		roomChanged(in.Room)
+		room, err := loadRoom(r.Context(), in.Room)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, room)
 		return
 	}
 	if err := resetProgress(r.Context(), in.Player, in.Epoch); err != nil {
@@ -141,6 +179,9 @@ func postQuizAnswer(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		fail(w, err)
 		return
+	}
+	if in.Room != "" && correct {
+		roomChanged(in.Room)
 	}
 	out := map[string]any{
 		"correct": correct,
@@ -180,6 +221,7 @@ func postRoomJoin(w http.ResponseWriter, r *http.Request) {
 		fail(w, err)
 		return
 	}
+	roomChanged(in.Room)
 	writeJSON(w, http.StatusOK, map[string]string{"code": in.Room})
 }
 
