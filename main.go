@@ -327,7 +327,7 @@ func main() {
 	http.HandleFunc("/api/map/answer", mapAnswer)
 	http.HandleFunc("/api/leaderboard", leaderboard)
 	gameRoutes() // адреса игры TARIKH, см. game_api.go
-	http.Handle("/", http.FileServer(http.Dir("web"))) // всё остальное — файлы из папки web
+	http.Handle("/", freshFiles(http.FileServer(http.Dir("web")))) // всё остальное — файлы из папки web
 
 	port := os.Getenv("PORT") // если порт 8080 занят, запусти с другим: PORT=8090
 	if port == "" {
@@ -335,4 +335,13 @@ func main() {
 	}
 	log.Println("Сервер слушает http://localhost:" + port)
 	log.Fatal(http.ListenAndServe(":"+port, nil))
+}
+
+// freshFiles просит браузер каждый раз спрашивать, не обновился ли файл.
+// Иначе на телефоне старые файлы игры смешаются с новыми.
+func freshFiles(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-cache")
+		next.ServeHTTP(w, r)
+	})
 }

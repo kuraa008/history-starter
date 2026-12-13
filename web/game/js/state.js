@@ -4,7 +4,8 @@
   const load = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
   const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* приватный режим: играем без сохранения */ } };
 
-  const key = () => 'tarikh-save-2:' + NET.name; // у каждого имени своё сохранение
+  /* у каждого имени своё сохранение, а у комнаты отдельное: там общий ход игры */
+  const key = () => 'tarikh-save-2:' + NET.name + (NET.room ? ':' + NET.room : '');
 
   const fresh = () => ({ stage: 'lab', loc: 'lab', pos: null, seen: {}, met: {}, finds: {}, result: null });
   const pref = Object.assign({ lang: 0, sound: true }, load(PREF));
@@ -17,13 +18,20 @@
   /* отправляем, только если появилось новое; при обрыве связи повторим при следующем сохранении */
   function sync() {
     if (!NET.name || !s) return;
-    const body = { player: NET.name, stage: s.stage, findings: items() }, mark = key() + s.stage + body.findings.length;
+    /* в комнате проверку знаний каждый сдаёт сам, поэтому «закончил» в общий ход не пишем */
+    const body = { player: NET.name, room: NET.room, round: s.round, stage: NET.room && s.stage === 'done' ? 'exam' : s.stage, findings: items() }, mark = key() + '/' + s.round + body.stage + body.findings.length;
     if (mark === sent) return;
     sent = mark; later(() => NET.post('progress', body).catch(() => { if (sent === mark) sent = ''; }));
   }
   /* добавляем к местному сохранению то, что знает сервер */
   async function login() {
     s = load(key()); sent = ''; const my = ++turn;
+    if (NET.room) {
+      let r; try { r = await NET.get('rooms?code=' + NET.room); } catch (e) { if (my === turn && e.status === 404) { NET.room = ''; return login(); } return; }
+      if (my !== turn) return;
+      const out = G.fromRoom(r); if (out.moved || !s.pos) { s.loc = s.stage === 'era' ? 'steppe' : 'lab'; s.pos = null; }
+      return;
+    }
     let r; try { r = await NET.get('progress?epoch=' + NET.EPOCH + '&player=' + encodeURIComponent(NET.name)); } catch (e) { return; }
     if (my !== turn || (r.stage === 'lab' && !r.findings.length)) return;
     const local = !!s; s = s || fresh();
@@ -46,8 +54,12 @@
     TOPICS, pref, PASS: 60,
     get s() { return s; },
     login,
-    start() { G.wipe(); s = fresh(); G.save(); },
-    wipe() { s = null; sent = ''; turn++; try { localStorage.removeItem(key()); } catch (e) { /* нет доступа */ } const player = NET.name; later(() => NET.post('progress/reset', { player }).catch(() => {})); },
+    /* новая игра; в комнате она начинается заново для всех. false, если нет связи */
+    async start() {
+      if (!NET.room) { G.wipe(); s = fresh(); G.save(); return true; }
+      try { const r = await NET.post('progress/reset', { room: NET.room }); if (r.code === NET.room) { s = null; G.fromRoom(r); } return true; } catch (e) { return false; }
+    },
+    wipe() { s = null; sent = ''; turn++; try { localStorage.removeItem(key()); } catch (e) { /* нет доступа */ } const player = NET.name, room = NET.room; later(() => NET.post('progress/reset', { player, room }).catch(() => {})); },
     save() { if (s) { store(key(), s); sync(); } },
     savePref() { store(PREF, pref); },
     T: p => Array.isArray(p) ? p[pref.lang] : p,
@@ -68,12 +80,18 @@
       G.save();
       return true;
     },
-    /* находки напарника: засчитываем себе всё, что относится к экспедиции; вернём только новое */
-    share(list) {
-      const fresh = s ? list.filter(f => !G.knows(f.item) && (D.FINDS[f.item] || era.includes(f.item))) : [];
-      fresh.forEach(f => { (D.FINDS[f.item] ? s.finds : s.seen)[f.item] = 1; });
-      if (fresh.length) G.save();
-      return fresh;
+    /* общий ход игры комнаты: забираем себе всё новое.
+       Вернём, что нашёл напарник, перешли ли на новый этап и не начата ли игра заново */
+    fromRoom(r) {
+      if (s && r.round < s.round) return { again: false, fresh: [], moved: false }; // опоздавший ответ о прошлой игре
+      const again = !!s && s.round !== r.round, out = { again, fresh: [], moved: false };
+      if (!s || again) { s = fresh(); s.round = r.round; }
+      for (const f of r.shared) {
+        const box = s[{ seen: 'seen', met: 'met', find: 'finds' }[f.kind]]; if (box[f.item]) continue;
+        box[f.item] = 1; if (f.kind !== 'met' && f.player !== NET.name && (D.FINDS[f.item] || TOPICS[f.item])) out.fresh.push(f);
+      }
+      if (ORDER.indexOf(r.stage) > ORDER.indexOf(s.stage)) { s.stage = r.stage; out.moved = true; }
+      store(key(), s); return out;
     },
     chrono() {
       const on = new Set();

@@ -49,7 +49,7 @@
     if (L.apron && !back) b(side ? 12 : 8, 20, side ? 4 : 8, 10, L.apron);
     if (L.cape && back) b(6, 18, 12, 14, L.cape);
     if (L.pack && back) { b(8, 18, 8, 8, '#8a6238'); r(8, 21, 8, 1, '#5a3a22'); }
-    if (L.hat === 'pointedGold' && !back) for (let y = 19; y < 24; y += 2) for (let x = bx + (y % 4 ? 1 : 2); x < bx + bw - 1; x += 3) r(x, y, 1, 1, gold);
+    if ((L.hat === 'pointedGold' || L.plates) && !back) for (let y = 19; y < 24; y += 2) for (let x = bx + (y % 4 ? 1 : 2); x < bx + bw - 1; x += 3) r(x, y, 1, 1, gold);
     /* руки */
     if (side) { const s = step * 3; b(10 + s, 19, 3, 6, shade(L.top, .9)); r(10 + s, 25, 3, 2, L.skin); if (L.gadget) r(10 + s, 23, 3, 1, '#62e6d2'); }
     else {
@@ -135,6 +135,16 @@
   O.rack = () => { const c = mk(40, 34), g = c.getContext('2d'); R(g, 3, 10, 34, 2, '#6d4a2b'); R(g, 5, 8, 2, 24, '#6d4a2b'); R(g, 33, 8, 2, 24, '#6d4a2b'); [11, 17, 23, 29].forEach((x, i) => { R(g, x, 2, 1, 28, '#8a6238'); R(g, x - 1, i % 2 ? 2 : 4, 3, 4, '#cfd6d9'); }); return outline(c); };
   O.target = () => { const c = plot(26, 34, (x, y) => { const d = Math.hypot(x - 13, y - 13); return d < 11 ? (d < 3 ? '#d9542b' : d < 7 ? '#efe3c8' : '#a8793f') : (y > 22 && (x === 7 || x === 8 || x === 18 || x === 19) ? '#6d4a2b' : null); }); return outline(c); };
   O.banner = () => [0, 1].map(f => { const c = mk(30, 60), g = c.getContext('2d'); R(g, 4, 2, 2, 56, '#6d4a2b'); for (let x = 0; x < 20; x++) { const o = Math.round(Math.sin(x * .45 + f * 2.2) * 1.5); R(g, 6 + x, 5 + o, 1, 16 - Math.floor(x / 4), x % 6 < 1 ? '#d9a441' : '#a63d2f'); } return outline(c); });
+  /* конь под седлом: 4 кадра скачки */
+  O.mount = () => [0, 1, 2, 3].map(f => {
+    const k = '#8a5230', d = shade(k, .6), c = mk(50, 40), g = c.getContext('2d'), up = f % 2 ? -1 : 0;
+    const legs = [[10, 14, 30, 34], [6, 16, 28, 38], [10, 14, 30, 34], [13, 9, 34, 27]][f];
+    legs.forEach((x, i) => R(g, x, 25 + up, 3, f % 2 ? 10 : 12, i % 2 ? shade(k, .78) : k));
+    B(g, 8, 15 + up, 29, 12, k); R(g, f % 2 ? 2 : 5, 15 + up, f % 2 ? 6 : 3, f % 2 ? 4 : 13, d);
+    B(g, 33, 7 + up, 7, 13, k); B(g, 36, 5 + up, 10, 6, k); R(g, 32, 4 + up, 3, 13, d); R(g, 41, 6 + up, 1, 1, '#111'); R(g, 43, 9 + up, 3, 1, '#f0b94a');
+    R(g, 15, 14 + up, 13, 5, '#a63d2f'); R(g, 15, 18 + up, 13, 1, '#f0b94a'); R(g, 34, 14 + up, 5, 1, '#f0b94a');
+    return outline(c);
+  });
   O.horse = (k = '#8a5230') => [0, 1].map(f => { const c = mk(46, 38), g = c.getContext('2d'), d = shade(k, .65); [10, 14, 28, 32].forEach((x, i) => R(g, x, 24, 3, 12, i % 2 ? shade(k, .8) : k)); B(g, 8, 13, 27, 12, k); R(g, 5, 14, 3, 14, d); if (f) { B(g, 32, 16, 6, 10, k); B(g, 34, 24, 9, 6, k); R(g, 31, 14, 3, 9, d); } else { B(g, 32, 6, 6, 12, k); B(g, 34, 4, 9, 6, k); R(g, 31, 4, 3, 11, d); R(g, 39, 5, 1, 1, '#111'); } return outline(c); });
   O.sheep = () => [0, 1].map(f => { const c = mk(24, 20), g = c.getContext('2d'); [6, 9, 14, 17].forEach(x => R(g, x, 12, 2, 6, '#3f332b')); B(g, 4, 5, 16, 9, '#e9e0cd'); for (let i = 0; i < 8; i++) R(g, 5 + i * 2, 5 + (i % 3) * 2, 1, 1, '#cbbfa6'); B(g, 18, f ? 10 : 4, 5, 5, '#4b3d33'); return outline(c); });
   O.fence = () => { const c = mk(36, 18), g = c.getContext('2d'); R(g, 0, 5, 36, 2, '#8a6238'); R(g, 0, 10, 36, 2, '#7a5430'); [2, 17, 32].forEach(x => B(g, x, 2, 3, 14, '#6d4a2b')); return c; };

@@ -75,13 +75,14 @@
     if (!input.locked && /^(Arrow|Space)/.test(e.code)) e.preventDefault();
     if (e.repeat) return;
     if (!input.locked && e.code === 'KeyE') { e.preventDefault(); W.interact(); }
+    if (!input.locked && e.code === 'KeyR') { e.preventDefault(); W.ride(); }
     if (!input.locked && e.code === 'KeyJ') { e.preventDefault(); window.UI.archive(); }
   });
   window.addEventListener('keyup', e => { input.keys[e.code] = false; });
   window.addEventListener('blur', () => { input.keys = {}; });
 
   const DIRROW = { down: 0, up: 1, side: 2 };
-  let scene = null, game = null, readyCb = null;
+  let scene = null, game = null, readyCb = null, moving = false;
 
   function addTex(sc, key, cv) { if (!sc.textures.exists(key)) sc.textures.addCanvas(key, cv); }
   function makeTextures(sc) {
@@ -89,7 +90,7 @@
     const one = (key, c) => addTex(sc, key + '#0', c);
     const O = A.O;
     ['shadow', 'yurt', 'wagon', 'anvil', 'stall', 'rack', 'target', 'fence', 'tree', 'spruce', 'bush', 'rock', 'petro', 'kurgan', 'mound', 'menhir', 'pit', 'shelf', 'wallmap', 'plant', 'caseg', 'mark', 'spark'].forEach(k => one(k, O[k]()));
-    ['fire', 'forge', 'banner', 'sheep', 'capsule', 'relic', 'desk', 'server', 'holo'].forEach(k => multi(k, O[k]()));
+    ['fire', 'forge', 'banner', 'sheep', 'capsule', 'relic', 'desk', 'server', 'holo', 'mount'].forEach(k => multi(k, O[k]()));
     multi('horse0', O.horse('#8a5230')); multi('horse1', O.horse('#4b3a33'));
     multi('portal_off', O.portal(false)); multi('portal_on', O.portal(true));
     one('door', O.door(false)); one('door_open', O.door(true));
@@ -111,7 +112,7 @@
       if (!this.textures.exists(gk)) { const c = M.river ? A.steppe(M) : A.room(M); this.textures.addCanvas(gk, c); M.ground = c; }
       this.add.image(0, 0, gk).setOrigin(0).setDepth(-1000);
       this.solids = this.physics.add.staticGroup();
-      this.spots = []; this.anims2 = []; this.actors = []; this.mates = {};
+      this.spots = []; this.anims2 = []; this.actors = []; this.mates = {}; this.follow = null;
       this.physics.world.setBounds(M.river ? 10 : 16, M.top || 66, M.w - (M.river ? 20 : 32), M.h - (M.top || 66) - 18);
 
       for (const o of M.objects) this.put(o);
@@ -123,7 +124,8 @@
       }
       /* герой */
       const [sx, sy] = this.at || M.spawn;
-      this.hero = this.actor(charTex(this, 'hero', A.HERO), sx, sy);
+      this.goldN = window.GOLD.n();
+      this.hero = this.actor(this.wear('hero', A.HERO), sx, sy);
       const h = this.hero.sp; this.physics.add.existing(h); h.body.setSize(12, 7).setOffset(6, 28).setCollideWorldBounds(true);
       this.physics.add.collider(h, this.solids);
       /* жители */
@@ -177,7 +179,7 @@
     }
     npc(tex, route, spot) {
       const a = this.actor(tex, route[0][0], route[0][1]);
-      Object.assign(a, { route, i: 1, wait: 600 + Math.random() * 1500, speed: 26 + Math.random() * 8 });
+      Object.assign(a, { route, n: this.actors.filter(x => x.route).length, i: 1, wait: 600 + Math.random() * 1500, speed: 26 + Math.random() * 8 });
       const s = Object.assign({ x: 0, y: 0, r: 34, npc: a, h: 38 }, spot);
       if (s.id) a.mark = this.add.image(0, 0, 'mark#0').setOrigin(.5, 1).setDepth(5000);
       a.spot = s; this.spots.push(s);
@@ -189,13 +191,13 @@
         let a = this.mates[m.name];
         if (!a) {
           const n = [...m.name].reduce((x, c) => (x * 31 + c.codePointAt(0)) % 997, 7) % 4, look = Object.assign({}, A.HERO, { top: ['#b5533c', '#7a4fa3', '#d98f2b', '#4f8a3c'][n] });
-          a = this.mates[m.name] = this.actor(charTex(this, 'mate' + n, look), m.x, m.y);
+          a = this.mates[m.name] = this.actor(this.wear('mate' + n, look), m.x, m.y); a.key = 'mate' + n; a.look = look;
           a.label = this.add.text(m.x, m.y, m.name, { fontFamily: 'Golos, sans-serif', fontSize: '8px', fontStyle: 'bold', color: '#ffffff', stroke: '#16272e', strokeThickness: 2 }).setResolution(6).setOrigin(.5, 1).setDepth(5001);
         }
-        a.to = [m.x, m.y];
+        a.to = [m.x, m.y]; this.mount(a, !!m.ride);
       }
       for (const name of Object.keys(this.mates)) if (!list.some(m => m.name === name && m.map === this.mapId)) {
-        const a = this.mates[name]; [a.sp, a.sh, a.label].forEach(x => x.destroy()); this.actors.splice(this.actors.indexOf(a), 1); delete this.mates[name];
+        const a = this.mates[name]; [a.sp, a.sh, a.label, a.horse].forEach(x => x && x.destroy()); this.actors.splice(this.actors.indexOf(a), 1); delete this.mates[name];
       }
     }
     moveMates(dt) {
@@ -203,10 +205,46 @@
         let dx = a.to[0] - a.sp.x, dy = a.to[1] - a.sp.y; const l = Math.hypot(dx, dy);
         if (l > 220) { a.sp.setPosition(a.to[0], a.to[1]); dx = dy = 0; } // прошёл через дверь или портал
         else if (l > 1) { const st = Math.min(l, Math.max(108, l * 2.5) * dt / 1000); a.sp.x += dx / l * st; a.sp.y += dy / l * st; } else dx = dy = 0;
-        this.pose(a, dx, dy, dt); a.label.setPosition(a.sp.x, a.sp.y - 36);
+        this.pose(a, dx, dy, dt); a.label.setPosition(a.sp.x, a.sp.y - (a.horse ? 49 : 36));
       }
     }
+    /* одежда героя и напарника зависит от того, сколько собрано золота */
+    wear(key, base) { return charTex(this, key + '@' + this.goldN, window.GOLD.look(base, this.goldN)); }
+    dress() {
+      const n = window.GOLD.n(); if (n === this.goldN || !this.hero) return;
+      const more = n > this.goldN; this.goldN = n;
+      this.hero.sp.setTexture(this.wear('hero', A.HERO), this.hero.sp.frame.name);
+      for (const a of Object.values(this.mates)) a.sp.setTexture(this.wear(a.key, a.look), a.sp.frame.name);
+      if (more) { [this.hero, ...Object.values(this.mates)].forEach(a => this.sparks(a)); window.SND.gold(); }
+    }
+    sparks(a) {
+      for (let i = 0; i < 18; i++) {
+        const t = i / 18 * 6.28, s = this.add.image(a.sp.x, a.sp.y - 16, 'spark#0').setTint(i % 3 ? 0xffd75e : 0xffffff).setDepth(5002);
+        this.tweens.add({ targets: s, x: s.x + Math.cos(t) * (22 + i % 4 * 8), y: s.y + Math.sin(t) * (18 + i % 4 * 7), alpha: 0, angle: 180, duration: 700 + i % 5 * 90, ease: 'Cubic.easeOut', onComplete: () => s.destroy() });
+      }
+      const f = this.add.text(a.sp.x, a.sp.y - 44, '+' + window.GOLD.PART, { fontFamily: 'Golos, sans-serif', fontSize: '10px', fontStyle: 'bold', color: '#ffd75e', stroke: '#16272e', strokeThickness: 3 }).setResolution(6).setOrigin(.5, 1).setDepth(5003);
+      this.tweens.add({ targets: f, y: f.y - 22, alpha: 0, delay: 350, duration: 1000, onComplete: () => f.destroy() });
+    }
+    /* сесть на коня или слезть: всадник выше на 13 точек, а место столкновения то же */
+    mount(a, on) {
+      if (!!a.horse === on) return;
+      if (on) { a.horse = this.add.image(a.sp.x, a.sp.y, 'mount#0').setOrigin(.5, 37 / 40); a.gallop = 0; } else { a.horse.destroy(); a.horse = null; }
+      const up = on ? 13 : 0; a.sp.setOrigin(.5, (34 + up) / 36); if (a.sp.body) a.sp.body.setOffset(6, 28 + up);
+      if (on) a.dir = 'side';
+    }
+    trot(a, dx, dy, dt) {
+      const moving = Math.abs(dx) + Math.abs(dy) > .01; if (Math.abs(dx) > .05) a.flip = dx < 0;
+      a.dir = 'side'; a.sp.setFrame(8).setFlipX(a.flip).setDepth(a.sp.y); a.sh.setPosition(a.sp.x, a.sp.y);
+      if (moving) a.gallop += dt; const f = moving ? Math.floor(a.gallop / 85) % 4 : 0;
+      a.horse.setTexture('mount#' + f).setPosition(a.sp.x, a.sp.y).setFlipX(a.flip).setDepth(a.sp.y - .1);
+      if (moving && (a.dust = (a.dust || 0) + dt) > 90) {
+        a.dust = 0; const p = this.add.rectangle(a.sp.x - (a.flip ? -16 : 16), a.sp.y - 1, 4, 4, 0xe6d3a0, .75).setDepth(a.sp.y - 1);
+        this.tweens.add({ targets: p, y: p.y - 8, alpha: 0, scale: 2.2, duration: 480, onComplete: () => p.destroy() });
+      }
+      return moving;
+    }
     pose(a, dx, dy, dt) {
+      if (a.horse) return this.trot(a, dx, dy, dt);
       const moving = Math.abs(dx) + Math.abs(dy) > .01;
       if (moving) { if (Math.abs(dx) > Math.abs(dy) * 1.05) { a.dir = 'side'; a.flip = dx < 0; } else { a.dir = dy < 0 ? 'up' : 'down'; } a.t += dt; } else a.t = 0;
       a.sp.setFrame(DIRROW[a.dir] * 4 + (moving ? 1 + Math.floor(a.t / 130) % 4 & 3 : 0)); a.sp.setFlipX(a.dir === 'side' && a.flip);
@@ -216,6 +254,7 @@
     /* восклицательные знаки: у кого остались важные вопросы и что ещё не осмотрено */
     refresh() {
       const s = G.s; if (!s) return;
+      this.dress(); window.GOLD.check();
       for (const p of this.spots) {
         if (p.find) p.mark.setVisible(!s.finds[p.find]);
         if (p.id) { const n = D.NPCS[p.id]; let todo = n.topics.some(t => t.key && !s.seen[p.id + '.' + t.id]); if (p.id === 'professor' && s.stage === 'back') todo = true; p.npc.mark.setVisible(todo); }
@@ -225,17 +264,25 @@
     }
     portalOn() { return this.mapId === 'steppe' ? G.expeditionDone() : !!G.s.seen['professor.mission']; }
     update(time, dt) {
+      if (!G.s) return;
       dt = Math.min(dt, 50);
       const h = this.hero, k = input.keys, body = h.sp.body; let vx = 0, vy = 0;
       if (!input.locked) {
         vx = (k.KeyD || k.ArrowRight ? 1 : 0) - (k.KeyA || k.ArrowLeft ? 1 : 0) + input.jx; vy = (k.KeyS || k.ArrowDown ? 1 : 0) - (k.KeyW || k.ArrowUp ? 1 : 0) + input.jy;
         const l = Math.hypot(vx, vy); if (l > 1) { vx /= l; vy /= l; }
       }
-      body.setVelocity(vx * 108, vy * 108); this.pose(h, vx, vy, dt);
+      const v0 = h.horse ? 205 : 108; body.setVelocity(vx * v0, vy * v0); this.pose(h, vx, vy, dt);
 
       for (const a of this.actors) if (a.route) {
-        const near = Math.hypot(a.sp.x - h.sp.x, a.sp.y - h.sp.y) < 32; let dx = 0, dy = 0;
-        if (near) { const ex = h.sp.x - a.sp.x, ey = h.sp.y - a.sp.y; a.dir = Math.abs(ex) > Math.abs(ey) ? 'side' : ey < 0 ? 'up' : 'down'; a.flip = ex < 0; }
+        /* житель останавливается, когда рядом любой из игроков */
+        const who = [h, ...Object.values(this.mates)].find(p => Math.hypot(a.sp.x - p.sp.x, a.sp.y - p.sp.y) < 32), near = !!who; let dx = 0, dy = 0;
+        const to = this.follow && this.follow[a.n];
+        if (to) { // жителей ведёт телефон напарника, повторяем за ним
+          dx = to[0] - a.sp.x; dy = to[1] - a.sp.y; a.i = to[2] % a.route.length; const l = Math.hypot(dx, dy);
+          if (l > 150) { a.sp.setPosition(to[0], to[1]); dx = dy = 0; } else if (l > 1) { const st = Math.min(l, Math.max(a.speed, l * 2.5) * dt / 1000); dx /= l; dy /= l; a.sp.x += dx * st; a.sp.y += dy * st; } else dx = dy = 0;
+        }
+        if (near && !dx && !dy) { const ex = who.sp.x - a.sp.x, ey = who.sp.y - a.sp.y; a.dir = Math.abs(ex) > Math.abs(ey) ? 'side' : ey < 0 ? 'up' : 'down'; a.flip = ex < 0; }
+        else if (to) { /* уже сдвинули */ }
         else if (a.wait > 0) a.wait -= dt;
         else {
           const [tx, ty] = a.route[a.i]; dx = tx - a.sp.x; dy = ty - a.sp.y; const l = Math.hypot(dx, dy), st = a.speed * dt / 1000;
@@ -254,7 +301,7 @@
       const cam = this.cameras.main, v = cam.worldView;
       if (best) { const top = best.npc ? best.y - 46 : Math.max(best.rec.im.y - best.h - 6, v.y + 30); window.UI.prompt(best, (best.x - v.x) * cam.zoom, (top - v.y) * cam.zoom); } else window.UI.prompt(null);
       window.UI.minimap(this);
-      if ((this.saveT += dt) > 1500 && G.s) { this.saveT = 0; G.s.loc = this.mapId; G.s.pos = [Math.round(h.sp.x), Math.round(h.sp.y)]; G.save(); }
+      if ((this.saveT += dt) > 1500 && !moving) { this.saveT = 0; G.s.loc = this.mapId; G.s.pos = [Math.round(h.sp.x), Math.round(h.sp.y)]; G.save(); }
     }
   }
 
@@ -269,9 +316,27 @@
       return game;
     },
     go(map, at, cb) { readyCb = cb || null; if (G.s) { G.s.loc = map; G.s.pos = at || null; G.save(); } input.keys = {}; if (game.scene.isActive('world') || game.scene.isPaused('world')) scene.scene.restart({ map, at }); else game.scene.start('world', { map, at }); },
+    /* позвать коня или отпустить его; только в степи */
+    ride() {
+      if (!scene || scene.mapId !== 'steppe' || input.locked) return;
+      scene.mount(scene.hero, !scene.hero.horse); window.SND.horse(); document.getElementById('ride').classList.toggle('on', !!scene.hero.horse);
+      if (!G.pref.rode) { G.pref.rode = 1; G.savePref(); }
+    },
     /* где стоит герой; null, если открыто меню */
-    where() { const on = scene && scene.hero && game.scene.isActive('world') && document.body.classList.contains('inmenu') === false; return on ? { map: scene.mapId, x: Math.round(scene.hero.sp.x), y: Math.round(scene.hero.sp.y) } : null; },
-    mates(list) { if (scene && scene.mates && game.scene.isActive('world')) scene.showMates(list); },
+    where() { const on = scene && scene.hero && game.scene.isActive('world') && document.body.classList.contains('inmenu') === false; return on ? { map: scene.mapId, x: Math.round(scene.hero.sp.x), y: Math.round(scene.hero.sp.y), ride: !!scene.hero.horse, npcs: scene.follow ? null : scene.actors.filter(a => a.route).map(a => [Math.round(a.sp.x), Math.round(a.sp.y), a.i]) } : null; },
+    /* ответ сервера: где напарники и где жители */
+    live(r, map) { if (!scene || !scene.mates || !game.scene.isActive('world')) return; scene.showMates(r.mates); if (!map || map === scene.mapId) scene.follow = r.lead ? null : r.npcs || scene.follow; },
+    /* после перехода комнаты на новый этап: где теперь должен стоять герой */
+    place() { if (G.s) { G.s.loc = G.s.stage === 'era' ? 'steppe' : 'lab'; G.s.pos = null; } },
+    /* напарник открыл портал или начал заново: переносимся вместе с ним */
+    travel(note) {
+      if (moving) return;
+      if (!scene || !game.scene.isActive('world')) { setTimeout(() => W.travel(note), 300); return; }
+      W.place(); if (G.s.loc === scene.mapId && G.s.stage !== 'lab') return;
+      window.UI.clear(); moving = true; W.lock(true); scene.mount(scene.hero, false); window.UI.toast(note, 3200); window.SND.portal();
+      const go = () => W.go(G.s.stage === 'era' ? 'steppe' : 'lab', null, () => { moving = false; W.lock(false); });
+      if (G.s.stage === 'lab') go(); else setTimeout(() => window.UI.tunnel(G.s.stage === 'era', go), 700);
+    },
     stop() { if (scene && game.scene.isActive('world')) game.scene.stop('world'); },
     lock(v) { input.locked = v; if (v) { input.keys = {}; input.jx = input.jy = 0; window.UI.prompt(null); } },
     refresh() { if (scene && scene.spots && game.scene.isActive('world')) scene.refresh(); },
@@ -293,12 +358,14 @@
         const left = ['keys', 'place'].map((k, i) => [k, i]).filter(([k]) => G.count(k)[0] < G.count(k)[1]).map(([k, i]) => { const q = G.quests()[i + 2]; return q.t + ' ' + q.n; });
         return window.UI.toast([0, 1].map(l => D.UI.portalwait[l] + ' ' + left.join('; ')), 6500);
       }
-      W.lock(true); window.SND.portal();
+      /* этап сохраняем сразу, чтобы напарник отправился вместе с нами */
+      moving = true; W.lock(true); window.SND.portal(); G.stage(era ? 'back' : 'era');
+      scene.mount(scene.hero, false);
       const h = scene.hero, p = scene.spots.find(q => q.act === 'portal'), cam = scene.cameras.main;
       h.sp.body.enable = false; h.dir = 'up';
       scene.tweens.add({ targets: h.sp, x: p.rec.im.x, y: p.rec.im.y - 18, scale: .55, alpha: 0, duration: 1000, ease: 'Sine.easeIn', onUpdate: () => h.sp.setDepth(p.rec.im.y + 5) });
       cam.zoomTo(cam.zoom * 1.8, 1100, 'Sine.easeIn'); cam.flash(1100, 140, 245, 228); cam.shake(900, .004);
-      setTimeout(() => window.UI.tunnel(!era, () => { G.stage(era ? 'back' : 'era'); W.go(era ? 'lab' : 'steppe', null, () => W.lock(false)); }), 1050);
+      setTimeout(() => window.UI.tunnel(!era, () => W.go(era ? 'lab' : 'steppe', null, () => { moving = false; W.lock(false); })), 1050);
     }
   };
   window.W = W;

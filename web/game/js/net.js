@@ -5,8 +5,9 @@
   const write = (k, v) => { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch (e) { /* приватный режим */ } };
   let name = read(NAME), room = read(ROOM);
 
+  /* ждём ответ не дольше нескольких секунд: зависший запрос не должен останавливать игру */
   async function send(method, url, body) {
-    const res = await fetch('/api/' + url, { method, headers: { 'Content-Type': 'application/json' }, body: body && JSON.stringify(body) });
+    const res = await fetch('/api/' + url, { method, headers: { 'Content-Type': 'application/json' }, body: body && JSON.stringify(body), signal: AbortSignal.timeout ? AbortSignal.timeout(url === 'rooms/here' ? 3000 : 8000) : undefined });
     if (!res.ok) { const e = new Error(await res.text()); e.status = res.status; throw e; }
     return res.json();
   }

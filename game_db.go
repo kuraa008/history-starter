@@ -7,8 +7,9 @@
 //	rewards      - за какой вопрос очки уже выданы; защищает от двойных очков
 //	progress     - на каком этапе игрок: лаборатория, степь, возвращение, проверка
 //	findings     - архив: с кем встретился, что узнал и нашёл
-//	rooms        - комнаты для игры вдвоём
+//	rooms        - комнаты для игры вдвоём и этап, на котором комната сейчас
 //	room_players - кто в какой комнате
+//	room_findings - что комната узнала и осмотрела вместе
 package main
 
 import (
@@ -16,6 +17,7 @@ import (
 	"errors"
 	"fmt"
 	"math/rand"
+	"slices"
 
 	"github.com/jackc/pgx/v5"
 )
@@ -62,6 +64,17 @@ func createGameTables(ctx context.Context) error {
 			found_at TIMESTAMPTZ NOT NULL DEFAULT now(),
 			PRIMARY KEY (player, epoch, kind, item)
 		);
+		-- У комнаты свой общий ход игры. round растёт, когда игроки начинают заново.
+		ALTER TABLE rooms ADD COLUMN IF NOT EXISTS stage TEXT NOT NULL DEFAULT 'lab';
+		ALTER TABLE rooms ADD COLUMN IF NOT EXISTS round INT NOT NULL DEFAULT 1;
+		CREATE TABLE IF NOT EXISTS room_findings (
+			room     TEXT NOT NULL REFERENCES rooms(code),
+			kind     TEXT NOT NULL CHECK (kind IN ('seen', 'met', 'find')),
+			item     TEXT NOT NULL,
+			player   TEXT NOT NULL REFERENCES players(name), -- кто нашёл первым
+			found_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+			PRIMARY KEY (room, kind, item)
+		);
 		ALTER TABLE answers ADD COLUMN IF NOT EXISTS run TEXT NOT NULL DEFAULT '';
 		CREATE INDEX IF NOT EXISTS answers_player_question ON answers (player, game, question);`)
 	return err
@@ -93,12 +106,8 @@ func recordAnswer(ctx context.Context, a Answer) (Saved, error) {
 	// Проверяем комнату до транзакции: внутри неё просить у базы второе соединение
 	// нельзя, иначе 100 одновременных ответов могут ждать друг друга вечно.
 	if a.Room != "" {
-		inRoom, err := isRoomPlayer(ctx, a.Room, a.Player)
-		if err != nil {
+		if err := mustBeInRoom(ctx, a.Room, a.Player); err != nil {
 			return out, err
-		}
-		if !inRoom {
-			return out, errNotInRoom
 		}
 	}
 	err := pgx.BeginFunc(ctx, db, func(tx pgx.Tx) error {
@@ -299,70 +308,124 @@ func roomEpoch(ctx context.Context, code string) (string, error) {
 	return epoch, err
 }
 
-func isRoomPlayer(ctx context.Context, room, player string) (bool, error) {
+// mustBeInRoom возвращает ошибку, если игрок не входил в эту комнату.
+func mustBeInRoom(ctx context.Context, room, player string) error {
 	var yes bool
 	err := db.QueryRow(ctx,
 		`SELECT EXISTS (SELECT 1 FROM room_players WHERE room = $1 AND player = $2)`, room, player).Scan(&yes)
-	return yes, err
+	if err == nil && !yes {
+		err = errNotInRoom
+	}
+	return err
+}
+
+// saveRoomProgress добавляет находки игрока к общему ходу игры комнаты.
+// Возвращает true, если появилось что-то новое.
+func saveRoomProgress(ctx context.Context, room, player string, round int, stage string, list []Finding) (bool, error) {
+	if err := mustBeInRoom(ctx, room, player); err != nil {
+		return false, err
+	}
+	changed := false
+	err := pgx.BeginFunc(ctx, db, func(tx pgx.Tx) error {
+		// FOR UPDATE запирает комнату: запросы двух игроков идут по очереди.
+		var now int
+		var old string
+		err := tx.QueryRow(ctx, `SELECT round, stage FROM rooms WHERE code = $1 FOR UPDATE`, room).Scan(&now, &old)
+		if err != nil || now != round { // игру уже начали заново, старые находки не нужны
+			return err
+		}
+		if slices.Index(stages, stage) > slices.Index(stages, old) {
+			changed = true
+			if _, err = tx.Exec(ctx, `UPDATE rooms SET stage = $2 WHERE code = $1`, room, stage); err != nil {
+				return err
+			}
+		}
+		for _, f := range list {
+			tag, err := tx.Exec(ctx,
+				`INSERT INTO room_findings (room, kind, item, player) VALUES ($1, $2, $3, $4)
+				 ON CONFLICT DO NOTHING`, room, f.Kind, f.Item, player)
+			if err != nil {
+				return err
+			}
+			changed = changed || tag.RowsAffected() == 1
+		}
+		return nil
+	})
+	return changed, err
+}
+
+// restartRoom начинает главу заново для всей комнаты. Очки остаются.
+func restartRoom(ctx context.Context, room, player string) error {
+	if err := mustBeInRoom(ctx, room, player); err != nil {
+		return err
+	}
+	return pgx.BeginFunc(ctx, db, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, `UPDATE rooms SET round = round + 1, stage = 'lab' WHERE code = $1`, room); err != nil {
+			return err
+		}
+		_, err := tx.Exec(ctx, `DELETE FROM room_findings WHERE room = $1`, room)
+		return err
+	})
 }
 
 // RoomPlayer - что видят в комнате о каждом игроке.
 type RoomPlayer struct {
 	Name     string `json:"name"`
 	Points   int    `json:"points"`
-	Stage    string `json:"stage"`
-	Findings int    `json:"findings"`
+	Findings int    `json:"findings"` // сколько нашёл для комнаты
 }
 
-// Room - общая картина комнаты. Телефоны запрашивают её раз в секунду.
+// Shared - общая находка комнаты: нашёл один, засчитано всем.
+type Shared struct {
+	Player string `json:"player"`
+	Kind   string `json:"kind"`
+	Item   string `json:"item"`
+}
+
+// Room - общий ход игры. Одинаковый для всех, кто в комнате.
 type Room struct {
 	Code    string       `json:"code"`
 	Epoch   string       `json:"epoch"`
+	Stage   string       `json:"stage"`
+	Round   int          `json:"round"`
 	Total   int          `json:"total"` // общий счёт комнаты
 	Players []RoomPlayer `json:"players"`
 	Shared  []Shared     `json:"shared"`
 }
 
-// Shared - что нашёл кто-то из комнаты. Задания общие: нашёл один, засчитано обоим.
-type Shared struct {
-	Player string `json:"player"`
-	Item   string `json:"item"`
-}
-
 func loadRoom(ctx context.Context, code string) (Room, error) {
 	room := Room{Code: code}
-	var err error
-	if room.Epoch, err = roomEpoch(ctx, code); err != nil {
-		return room, err
-	}
-	rows, err := db.Query(ctx,
-		`SELECT rp.player,
-		        (SELECT COALESCE(sum(points), 0)::int FROM rewards  WHERE room = rp.room AND player = rp.player),
-		        COALESCE((SELECT stage FROM progress WHERE player = rp.player AND epoch = $2), 'lab'),
-		        (SELECT count(*)::int FROM findings WHERE player = rp.player AND epoch = $2 AND kind <> 'met')
-		 FROM room_players rp WHERE rp.room = $1 ORDER BY rp.joined_at`, code, room.Epoch)
-	if err != nil {
-		return room, err
-	}
-	room.Players, err = pgx.CollectRows(rows, pgx.RowToStructByPos[RoomPlayer])
+	// Читаем всё одним снимком базы, чтобы этап и находки были из одной игры.
+	err := pgx.BeginTxFunc(ctx, db, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}, func(tx pgx.Tx) error {
+		err := tx.QueryRow(ctx, `SELECT epoch, stage, round FROM rooms WHERE code = $1`, code).
+			Scan(&room.Epoch, &room.Stage, &room.Round)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return errNoRoom
+		}
+		if err != nil {
+			return err
+		}
+		rows, err := tx.Query(ctx,
+			`SELECT rp.player,
+			        (SELECT COALESCE(sum(points), 0)::int FROM rewards WHERE room = rp.room AND player = rp.player),
+			        (SELECT count(*)::int FROM room_findings WHERE room = rp.room AND player = rp.player AND kind <> 'met')
+			 FROM room_players rp WHERE rp.room = $1 ORDER BY rp.joined_at`, code)
+		if err != nil {
+			return err
+		}
+		if room.Players, err = pgx.CollectRows(rows, pgx.RowToStructByPos[RoomPlayer]); err != nil {
+			return err
+		}
+		rows, err = tx.Query(ctx,
+			`SELECT player, kind, item FROM room_findings WHERE room = $1 ORDER BY found_at`, code)
+		if err != nil {
+			return err
+		}
+		room.Shared, err = pgx.CollectRows(rows, pgx.RowToStructByPos[Shared])
+		return err
+	})
 	for _, p := range room.Players {
 		room.Total += p.Points
 	}
-	if err != nil {
-		return room, err
-	}
-	// Берём только найденное после создания комнаты: старые находки опытного
-	// игрока не должны пройти главу за новичка.
-	rows, err = db.Query(ctx,
-		`SELECT DISTINCT ON (f.item) f.player, f.item
-		 FROM findings f
-		 JOIN room_players rp ON rp.player = f.player
-		 JOIN rooms r ON r.code = rp.room
-		 WHERE r.code = $1 AND f.epoch = r.epoch AND f.kind <> 'met' AND f.found_at >= r.created_at
-		 ORDER BY f.item, f.found_at`, code)
-	if err != nil {
-		return room, err
-	}
-	room.Shared, err = pgx.CollectRows(rows, pgx.RowToStructByPos[Shared])
 	return room, err
 }
