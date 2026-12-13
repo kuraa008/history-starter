@@ -64,9 +64,10 @@ type Result struct {
 	Seconds float64 `json:"seconds"` // за сколько ответил
 	Lives   int     `json:"lives"`
 	Streak  int     `json:"streak"`
-	Score   int     `json:"score"` // очки текущего забега
-	Over    bool    `json:"over"`  // жизни кончились, забег окончен
-	Best    int     `json:"best"`  // рекорд; заполняется, когда забег окончен
+	Score   int     `json:"score"`  // очки текущего забега
+	Over    bool    `json:"over"`   // жизни кончились, забег окончен
+	Best    int     `json:"best"`   // рекорд; заполняется, когда забег окончен
+	Repeat  bool    `json:"repeat"` // вопрос уже попадался: очки не начислены
 }
 
 // multiplier: 3 верных подряд — ×2, 5 подряд — ×3.
@@ -167,15 +168,29 @@ func finishAndSave(w http.ResponseWriter, r *http.Request, player, game, questio
 		http.Error(w, err.Error(), http.StatusConflict) // 409
 		return res, 0, false
 	}
-	total, err := saveAnswer(r.Context(), player, game, question, res.Hit, res.Points)
-	if err == nil && res.Over {
-		res.Best, err = saveRecord(r.Context(), player, game, res.Score)
-	}
+	saved, err := saveAnswer(r.Context(), player, game, question, res.Hit, res.Points)
 	if err != nil {
 		serverError(w, err)
 		return res, 0, false
 	}
-	return res, total, true
+	// За вопрос, на который игрок уже отвечал, очки второй раз не даются (см. recordAnswer).
+	if saved.Points != res.Points {
+		runsMu.Lock()
+		if run := runs[player+"|"+game]; run != nil {
+			run.score += saved.Points - res.Points
+			res.Score = run.score
+		}
+		runsMu.Unlock()
+		res.Points = saved.Points
+		res.Repeat = saved.Already
+	}
+	if res.Over {
+		if res.Best, err = saveRecord(r.Context(), player, game, res.Score); err != nil {
+			serverError(w, err)
+			return res, 0, false
+		}
+	}
+	return res, saved.Total, true
 }
 
 // GET /api/records — лучшие забеги по всем играм

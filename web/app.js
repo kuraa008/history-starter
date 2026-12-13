@@ -99,6 +99,7 @@ function pointsLine(run) {
     mark.textContent = text;
   } else mark.textContent = (run.points > 0 ? '+' + run.points + ' · ' : '') + 'Мимо · −1 жизнь';
   p.append(mark, ' · ответ за ' + run.seconds + ' с');
+  if (run.repeat) p.append(' · этот вопрос уже был, очки за него не начисляются');
   if (run.hit && (run.streak === 3 || run.streak === 5)) {
     const boost = document.createElement('span');
     boost.className = 'boost';
