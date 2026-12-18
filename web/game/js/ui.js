@@ -21,7 +21,17 @@
       g.gain.setValueAtTime(v || .06, t); g.gain.exponentialRampToValueAtTime(.0001, t + d); o.connect(g).connect(ac.destination); o.start(t); o.stop(t + d);
     } catch (e) { /* без звука */ }
   };
+  /* шаг по траве: короткий шорох */
+  let hush = null;
+  const rustle = () => {
+    if (!G.pref.sound || !ac) return;
+    try {
+      if (!hush) { hush = ac.createBuffer(1, Math.round(ac.sampleRate * .05), ac.sampleRate); const d = hush.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length) ** 2; }
+      const o = ac.createBufferSource(), g = ac.createGain(); o.buffer = hush; o.playbackRate.value = .7 + Math.random() * .4; g.gain.value = .02; o.connect(g).connect(ac.destination); o.start();
+    } catch (e) { /* без звука */ }
+  };
   const SND = window.SND = {
+    step: hard => hard ? tone(150, .05, 'triangle', .02, 70) : rustle(),
     click: () => tone(420, .06, 'square', .02), talk: () => tone(200 + Math.random() * 60, .04, 'triangle', .03),
     find: () => [523, 659, 784].forEach((f, i) => tone(f, .25, 'triangle', .06, 0, i * .09)), good: () => [587, 880].forEach((f, i) => tone(f, .25, 'triangle', .07, 0, i * .1)),
     bad: () => tone(220, .35, 'sawtooth', .035, 130), gold: () => [784, 988, 1175, 1568].forEach((f, i) => tone(f, .3, 'triangle', .05, 0, i * .07)), full: () => [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, .45, 'triangle', .07, 0, i * .14)),
